@@ -1,1 +1,24 @@
-# deck-crawler
+# Deck Crawler
+
+A roguelike deck-builder: Slay the Spire style map progression with a Digimon-style card battler.
+You are a commander with a life total; your champions fight for you.
+
+## Play
+
+Open `index.html` in a modern browser (Chrome, Edge or Firefox). No install or build step.
+
+## How to play
+
+- Pick a starter line (Paladin, Mage or Shinobi). It adds a Rookie, Elite and Hero champion plus themed cards to your deck.
+- Every card costs **memory**. Spend past 0 and the turn passes to your opponent.
+- Click a card to select it, click it again to play it. Equipment and targeted spells need a target.
+- **Evolve:** play an Elite onto your Rookie (or a Hero onto your Elite) for a discounted cost.
+- Click one of your champions, then "Attack", then pick a target. New champions have summoning sickness.
+- Press **E** to pass the turn. Hover a card to read it, right-click to inspect it.
+- Campfires let you Rest, Recruit (pick 2 of 5 cards) or Purge. Each act ends with a boss.
+
+## Files
+
+- `index.html`, `style.css`, `ui.js`: interface
+- `engine.js`, `cards.js`, `ai.js`, `run.js`: rules, card data, enemy AI, run structure
+- `serve.js` (optional local server, `node serve.js`) and `sim.js` (balance simulations, `node sim.js`)
