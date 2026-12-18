@@ -18,8 +18,9 @@ var uidSeq = 1;
 var RULES = {
   SLOTS: 4,          // champion zones per side
   HAND_MAX: 10,
-  MEM_MAX: 10,
+  MEM_MAX: 7,
   PASS_MEM: 3,       // memory the opponent gets when you pass
+  START_MEM: 0,      // the battle opens with the memory gauge at 0
   START_HAND: 5,
   EQUIP_MAX: 2,      // equipment per champion
   TURN_LIMIT: 90,    // safety stop (used by sim)
@@ -50,16 +51,17 @@ function newSide(i, cfg) {
 function newGame(playerCfg, enemyCfg) {
   var g = {
     sides: [newSide(0, playerCfg), newSide(1, enemyCfg)],
-    memory: RULES.PASS_MEM, turn: 0, turnNo: 0,
+    memory: RULES.START_MEM, turn: 0, turnNo: 0,
     over: false, winner: null,
     log: [], events: [], firstTurn: true,
   };
-  draw(g, 0, RULES.START_HAND);
+  placeRookieInHand(g, 0);
+  draw(g, 0, RULES.START_HAND - g.sides[0].hand.length);
   draw(g, 1, RULES.START_HAND);
   g.turnNo = 1;
   startTurn(g, 0);
   g.events = [];
-  log(g, 'Both decks are shuffled. Battle begins! You have ' + RULES.PASS_MEM + ' memory.');
+  log(g, 'Both decks are shuffled. Battle begins! Memory starts at ' + RULES.START_MEM + '.');
   return g;
 }
 
@@ -107,6 +109,18 @@ function fire(g, s, champ, hook, extra) {
 }
 
 /* ---------- effects (used by card definitions) ---------- */
+// The chosen Rookie starts in hand. It is taken out of the shuffled deck before the rest of the opening hand is drawn.
+function placeRookieInHand(g, s) {
+  var me = g.sides[s];
+  for (var i = 0; i < me.deck.length; i++) {
+    var d = CARDS[me.deck[i].id];
+    if (d && d.lineCard && d.stage === 'rookie') {
+      me.hand.push(me.deck.splice(i, 1)[0]);
+      return;
+    }
+  }
+}
+
 function draw(g, s, n) {
   var me = g.sides[s], drawn = 0;
   for (var k = 0; k < n; k++) {

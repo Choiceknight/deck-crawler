@@ -10,15 +10,105 @@ const $side = document.getElementById('side');
 const rand = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
 const pick = a => a[Math.floor(Math.random() * a.length)];
 let SPEED = 1; // animation speed multiplier (set to ~0.05 to fast-forward in tests)
-const sleep = ms => new Promise(r => setTimeout(r, ms * SPEED));
+const PACE = 0.9; // all timed animations and waits run 10% faster than the previous build
+const sleep = ms => new Promise(r => setTimeout(r, ms * SPEED * PACE));
 
 let G = null;     // run state
 let fxQ = [];
 
 /* ---------------- Run ---------------- */
-let PICKING = false;   // true while choosing a starter champion line (no run exists yet)
+let PICKING = false;      // true while choosing a starter champion line (no run exists yet)
+let TUTORIAL = false;     // the pick leads to a single practice battle instead of a run
+let GLOSSARY = null;      // { tab, q } while the card glossary is open
+let MENU_INSPECT = null;  // right-click inspect outside a run (glossary)
 
-function showPick() { G = null; PICKING = true; render(); }
+function showTitle() { G = null; PICKING = false; TUTORIAL = false; GLOSSARY = null; MENU_INSPECT = null; render(); }
+function showPick(tutorial) { G = null; PICKING = true; TUTORIAL = !!tutorial; GLOSSARY = null; MENU_INSPECT = null; render(); }
+function showGlossary() { G = null; PICKING = false; GLOSSARY = { tab: 'all', q: '' }; MENU_INSPECT = null; render(); }
+
+// Guided lesson: a fixed opening hand against the Goblin Warband, with a coach that explains each mechanic.
+const TUTO_HAND = {
+  paladin: ['pal1', 'pal_squire', 'pal_blade', 'heal', 'pal2'],
+  mage: ['mag1', 'mag_imp', 'mag_staff', 'mag_arcane', 'mag2'],
+  shinobi: ['shi1', 'shi_scout', 'shi_katana', 'shi_flurry', 'shi2'],
+};
+function startTutorial(lineKey) {
+  PICKING = false;
+  G = {
+    screen: 'combat', tutorial: true, line: lineKey, coach: { step: 0 },
+    p: { life: RUN.START_LIFE, maxLife: RUN.START_LIFE },
+    deck: startDeckFor(lineKey).map(mkInst),
+    map: [], floor: 1, last: null, path: [],
+    g: null, ui: null, reward: null, draft: null, campDraft: null, modal: null, toast: null, pv: null, inspect: null,
+  };
+  startBattle('goblins', 'tutorial', 1, 1);
+  dealTutorialHand();
+  render();
+}
+function dealTutorialHand() {
+  const side = G.g.sides[0];
+  const pile = side.hand.concat(side.deck);
+  side.hand = []; side.deck = pile;
+  (TUTO_HAND[G.line] || []).forEach(id => {
+    const at = side.deck.findIndex(c => c.id === id);
+    if (at >= 0) side.hand.push(side.deck.splice(at, 1)[0]);
+  });
+  while (side.hand.length < RULES.START_HAND && side.deck.length) side.hand.push(side.deck.pop());
+}
+
+const COACH = [
+  { title: 'Welcome', text: 'You are the commander. Your life is the bar under your portrait. Reduce the enemy commander to 0 life to win. If your life hits 0, you lose.' },
+  { title: 'The field', text: 'Each side has 4 champion and ally zones, a deck and a void. Played cards that leave the field go to the void. When the deck runs out, the void is shuffled back into the deck.' },
+  { title: 'Memory', text: 'The gauge in the middle is memory. A battle starts at 0. Playing a card spends its cost and slides the marker toward your opponent. If the marker crosses 0, your turn ends and the opponent starts with the overflow.' },
+  { title: 'Passing', text: 'You can pass instead of playing. The opponent then starts their turn with 3 memory. Press E, or click Pass, whenever you are done.' },
+  { title: 'Play a champion', text: 'Click a champion in your hand, then click it again to summon it into an empty zone. A card that costs more than your memory can still be played: the extra cost is handed to the opponent and your turn ends.', wait: 'summon' },
+  { title: 'Summoning sickness', text: 'A champion you just summoned shows a sprout. It cannot attack until your next turn.' },
+  { title: 'Your hand', text: 'Champions fight. Spells have an instant effect and then go to the void. Equipment attaches under one of your champions and stays there, sticking out of the side.' },
+  { title: 'Attack', text: 'When a champion is ready, click it, then click Attack, then click the enemy commander or a suspended enemy champion. An attack arrow shows the strike.', wait: 'attack' },
+  { title: 'Guard and blocking', text: 'A Guard champion can block an attack aimed at its commander, but only while it is untapped. If a blocker is offered, you choose whether to block or take the hit.' },
+  { title: 'Suspend', text: 'After a champion attacks, or after it blocks, it is suspended: rotated and unable to block. It untaps at the start of its owner\'s next turn.' },
+  { title: 'Equipment', text: 'Select an equipment card, then click one of your champions. It adds power and sometimes an extra effect. A champion can hold 2 pieces of equipment.' },
+  { title: 'Evolve', text: 'Your line starts as a Rookie, an Elite and a Hero. If the matching champion is on your field, play the next stage onto it. Evolving costs less than playing the card normally, keeps its equipment, and draws a card.' },
+  { title: 'Card icons', demo: 'icons', text: 'Icons sit on the type line.' },
+  { title: 'Reading cards', text: 'Hover a card to preview it on the right. Right-click any card, or left-click a champion on the field, to open the zoom window. The zoom window shows attached equipment and earlier evolution stages.', wait: 'inspect' },
+  { title: 'The run', text: 'A real run is a map that moves left to right. Each act has fights, elites, one campfire, and a boss. Acts 3 and 4 sometimes have a second campfire. Later acts stay hidden until you reach them. Campfires let you rest, recruit cards, or purge a card.' },
+  { title: 'Your turn', text: 'That covers the rules. Finish this practice battle, or leave from the menu when you are ready. Good luck.' },
+];
+function coachStep() { return G && G.coach && COACH[G.coach.step]; }
+function iconLessonHTML() {
+  const row = (icon, label) => `<div class="iconrow"><span class="iconmark">${icon}</span><span class="iconleader"></span><span class="iconlbl">${label}</span></div>`;
+  return `<div class="iconrail">
+    ${row('🛡️', '<b>Guard</b> can block.')}
+    ${row('👁️', '<b>Evasive</b> cannot be blocked.')}
+    ${row('🔁', '<b>Return</b> goes back to your hand when destroyed, instead of the void.')}
+    ${row('<span class="c-rar common">◆</span><span class="c-rar uncommon">◆</span><span class="c-rar rare">◆</span>', '<b>Rarity</b> is gray, blue, or gold.')}
+    ${row('<span class="c-rar theme">✦</span>', '<b>Signature</b> card of your line.')}
+    ${row('<span class="c-rar boss">☠</span>', '<b>Boss</b> card.')}
+  </div>`;
+}
+function coachHTML() {
+  if (!G || !G.tutorial || !G.coach || G.screen !== 'combat') return '';
+  const s = coachStep();
+  if (!s) return '';
+  const last = G.coach.step >= COACH.length - 1;
+  return `<div class="coach${s.demo ? ' has-demo' : ''}">
+    <div class="coachtop"><b>${s.title}</b><span>${G.coach.step + 1} / ${COACH.length}</span></div>
+    <p>${s.text}</p>
+    ${s.demo === 'icons' ? iconLessonHTML() : ''}
+    <div class="coachbtns">
+      ${s.wait && !last ? '<span class="coachwait">Do this, or skip ahead</span>' : ''}
+      <button class="btn" data-act="coachnext">${last ? 'Got it' : 'Next'}</button>
+      <button class="btn ghost" data-act="coachskip">Skip lesson</button>
+    </div>
+  </div>`;
+}
+function coachAdvance(kind) {
+  if (!G || !G.coach) return;
+  const s = coachStep();
+  if (s && s.wait && kind && s.wait !== kind) return;
+  if (G.coach.step < COACH.length - 1) G.coach.step++;
+  else G.coach = null;
+}
 
 function newRun(lineKey) {
   PICKING = false;
@@ -70,6 +160,20 @@ function startBattle(enemyKey, kind, scale, floor) {
   fx('deck0', '🔀 Shuffled', 'buff'); fx('deck0', '', 'shufflefx');   // both decks are shuffled at the start of every battle
   fx('deck1', '🔀 Shuffled', 'buff'); fx('deck1', '', 'shufflefx');
   render();
+  turnBanner(true);
+}
+
+// A banner that sweeps across the board to announce whose turn it is. Never blocks input.
+function turnBanner(mine) {
+  const old = document.querySelector('.turnbanner');
+  if (old) old.remove();
+  const name = mine ? 'YOUR TURN' : (G.g.sides[1].name.toUpperCase() + "'S TURN");
+  const el = document.createElement('div');
+  el.className = 'turnbanner ' + (mine ? 'mine' : 'foe');
+  el.innerHTML = '<span>' + name + '</span>';
+  el.style.setProperty('--dur', (1.15 * SPEED * PACE) + 's');
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 1200 * SPEED * PACE);
 }
 
 const uiG = () => G.g;
@@ -126,6 +230,7 @@ async function checkBattleEnd() {
   G.p.life = Math.max(0, g.sides[0].life);
   await sleep(1000);
   if (g.winner !== 0) { G.screen = 'dead'; render(); return; }
+  if (G.tutorial) { G.screen = 'victory'; render(); return; }
   const kind = G.ui.kind;
   if (kind === 'boss') {
     if (G.ui.f >= RUN.FLOORS - 1) { G.screen = 'victory'; render(); return; }   // the final boss
@@ -178,6 +283,7 @@ async function doEvolve(hi, slot) {
   await animatePlay(0, hi, null, slot);
   const r = evolveCard(g, 0, hi, slot);
   if (!r.ok) { showToast(r.reason); return; }
+  coachAdvance('evolve');
   await afterPlayerAction();
 }
 
@@ -189,6 +295,9 @@ async function doPlay(i, target) {
   await animatePlay(0, i, target, null);
   const r = playCard(g, 0, i, target);
   if (!r.ok) { showToast(r.reason); return; }
+  if (d.type === 'champion') coachAdvance('summon');
+  else if (d.type === 'equipment') coachAdvance('equip');
+  else coachAdvance('spell');
   await afterPlayerAction();
 }
 
@@ -209,7 +318,7 @@ function clickSlot(side, idx) {
       return;
     }
   }
-  if (c) { G.inspect = { side, idx }; render(); }
+  if (c) { G.inspect = { side, idx }; coachAdvance('inspect'); render(); }
 }
 
 // Start an attack with one of your champions (from the inspect window).
@@ -255,7 +364,7 @@ function flyArrow(fromEl, toEl, kind) {
 
   const L = trail.getTotalLength();
   const TAIL = Math.min(L, 220);                               // visible length of the comet tail
-  const flight = Math.max(1, 700 * SPEED), hold = Math.max(1, 450 * SPEED);
+  const flight = Math.max(1, 700 * SPEED * PACE), hold = Math.max(1, 450 * SPEED * PACE);
   const ease = t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 
   return new Promise(resolve => {
@@ -274,11 +383,11 @@ function flyArrow(fromEl, toEl, kind) {
       if (t < 1) { requestAnimationFrame(frame); return; }
       // landed: impact ring, then fade out
       ring.setAttribute('opacity', 1);
-      ring.animate([{ r: 10, opacity: 1 }, { r: 60, opacity: 0 }], { duration: Math.max(1, 450 * SPEED), fill: 'forwards' });
+      ring.animate([{ r: 10, opacity: 1 }, { r: 60, opacity: 0 }], { duration: Math.max(1, 450 * SPEED * PACE), fill: 'forwards' });
       setTimeout(() => {
-        g.style.transition = `opacity ${Math.max(1, 250 * SPEED)}ms`;
+        g.style.transition = `opacity ${Math.max(1, 250 * SPEED * PACE)}ms`;
         g.style.opacity = 0;
-        setTimeout(() => { g.remove(); resolve(); }, Math.max(1, 260 * SPEED));
+        setTimeout(() => { g.remove(); resolve(); }, Math.max(1, 260 * SPEED * PACE));
       }, hold);
     }
     requestAnimationFrame(frame);
@@ -286,7 +395,7 @@ function flyArrow(fromEl, toEl, kind) {
 }
 
 /* ---------------- Card play animation ---------------- */
-const ANIM = 0.6;   // card-play animation time scale (lower = faster)
+const ANIM = 0.54;  // card-play animation time scale (0.6, then 10% faster)
 // A copy of the card flies from `fromEl` (hand card / enemy commander) to its destination.
 //  champ  -> the empty zone it will occupy        equip  -> the champion it is attached to
 //  evolve -> the champion it evolves onto         spell  -> centre of the board, held so it can be read, then dissolves
@@ -297,6 +406,7 @@ function flyCard(id, fromEl, toEl, mode, slow) {
   el.className = 'flycard ' + mode;
   el.innerHTML = bigCardHTML(id, { size: 'md' });
   document.body.appendChild(el);
+  fitCardNames(el);
   const W = el.offsetWidth, H = el.offsetHeight;
   const ctr = e => { const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, h: r.height }; };
   const a = ctr(fromEl), b = ctr(toEl);
@@ -348,6 +458,7 @@ async function doAttack(ci, target) {
   G.ui.busy = false;
   const r = attack(g, 0, ci, target, blk);
   if (!r.ok) { showToast(r.reason); return; }
+  coachAdvance('attack');
   await afterPlayerAction();
 }
 
@@ -355,6 +466,7 @@ async function passTurn() {
   if (!isMyTurn()) return;
   clearSel();
   pass(G.g, 0);
+  coachAdvance('pass');
   await afterPlayerAction();
 }
 
@@ -370,6 +482,7 @@ async function runEnemyTurn() {
   const g = G.g, ui = G.ui;
   ui.busy = true; clearSel();
   render();
+  turnBanner(false);
   await sleep(2000);   // let the turn change sink in
   let guard = 0;
   while (!g.over && g.turn === 1 && guard++ < 60) {
@@ -417,12 +530,17 @@ async function runEnemyTurn() {
   queueEvents();
   render();
   await checkBattleEnd();
+  if (G && G.screen === 'combat' && G.g && !G.g.over && G.g.turn === 0) turnBanner(true);
 }
 
 /* ---------------- Rendering helpers ---------------- */
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 function typeLabel(d) {
-  if (d.type === 'champion') return 'Champion' + (d.stage ? ' · ' + cap(d.stage) : '');
+  if (d.type === 'champion') {
+    if (d.stage) return 'Champion · ' + cap(d.stage);
+    if (d.lineCard || d.rarity === 'boss') return 'Champion';
+    return 'Ally';
+  }
   return d.type === 'spell' ? 'Spell' : 'Equipment';
 }
 
@@ -453,13 +571,16 @@ function cardHTML(id, o) {
     pow = p; powCls = p > d.power ? 'up' : p < d.power ? 'down' : '';
   } else if (d.type === 'equipment' && d.power) { pow = '+' + d.power; powCls = 'eq'; }
   const rar = RAR_GEM[d.rarity] ? `<span class="c-rar ${d.rarity}" title="${RAR_NAME[d.rarity] || cap(d.rarity)}">${RAR_GEM[d.rarity]}</span>` : '';
-  return `<div class="card ${d.type} ${d.rarity} sz-${o.size || 'pv'} ${o.cls || ''}" ${o.attrs || ''}>
-    <div class="c-head"><div class="c-cost">${d.cost}</div><div class="c-name">${d.name}</div></div>
-    <div class="c-art"><span>${d.icon}</span></div>
+  const rules = d.text || (d.keywords || []).map(k => KW_HELP[k]).join(' ');
+  const powHTML = pow !== '' ? `<div class="c-pow ${powCls}">${pow}</div>` : '';
+  const textHTML = `<div class="c-text${pow !== '' && o.size !== 'field' ? ' has-pow' : ''}">${pow !== '' && o.size !== 'field' ? '<span class="c-pow-slot"></span>' : ''}${rules}</div>`;
+  return `<div class="card ${d.type} ${d.rarity} sz-${o.size || 'pv'} ${d.evolveFrom ? 'has-evo' : ''} ${o.cls || ''}" ${o.attrs || ''}>
+    <div class="c-top"><div class="c-cost">${d.cost}</div><div class="c-head"><div class="c-name">${d.name}</div></div></div>
+    <div class="c-art">${cardArtSVG(id)}</div>
     <div class="c-type"><span class="c-tl">${typeLabel(d)}</span><span class="c-kw">${rar}${kwBadges(d, o.champ)}</span></div>
     ${evoTag(d)}
-    <div class="c-text">${d.text || (d.keywords || []).map(k => KW_HELP[k]).join(' ')}</div>
-    ${pow !== '' ? `<div class="c-pow ${powCls}">${pow}</div>` : ''}
+    ${textHTML}
+    ${powHTML}
     ${o.extra || ''}
   </div>`;
 }
@@ -504,7 +625,7 @@ function commanderHTML(s) {
   const pct = Math.max(0, sd.life / sd.maxLife * 100);
   return `<div class="cmdr ${s === 1 ? 'enemy' : 'me'} ${targetable ? 'targetable' : ''} ${g.turn === s && !g.over ? 'active' : ''}"
       data-act="cmdr" data-s="${s}" data-fx="c${s}">
-    <div class="csprite">${sd.icon}</div>
+    <div class="csprite">${portraitSVG(s === 0 ? 'you' : (G.ui && G.ui.enemyKey) || 'goblins')}</div>
     <div class="cn">${sd.name}</div>
     <div class="lifebar"><div class="fill" style="width:${pct}%"></div><div class="txt">❤️ ${sd.life} / ${sd.maxLife}</div></div>
     ${sd.ward ? '<div class="wardchip">✨ Immune</div>' : '<div class="wardchip none">&nbsp;</div>'}
@@ -557,37 +678,25 @@ function gaugeHTML() {
     const side = v > 0 ? 'me' : v < 0 ? 'foe' : 'zero';
     const here = v === g.memory;
     const ghost = preview !== null && v === preview && preview !== g.memory;
-    cells += `<div class="gcw">
+    cells += `<div class="gcw${v === 0 ? ' iszero' : ''}${v === RULES.MEM_MAX ? ' sideme' : ''}${v === -RULES.MEM_MAX ? ' sidefoe' : ''}">
       <div class="ptr ${here ? 'here' : ghost ? 'ghost' : ''}">${here ? '▼' : ghost ? '▽' : ''}</div>
       <div class="gc ${side} ${here ? 'on' : ''}">${Math.abs(v)}</div>
+      ${v === 0 ? `<button class="btn end passbtn" data-act="pass" ${isMyTurn() ? '' : 'disabled'}>PASS</button>` : ''}
+      ${v === RULES.MEM_MAX ? '<div class="glabel me">YOU</div>' : ''}
+      ${v === -RULES.MEM_MAX ? '<div class="glabel foe">ENEMY</div>' : ''}
     </div>`;
   }
-  let note = '';
-  if (preview !== null) {
-    if (preview < 0) note = `<b>Ends your turn</b>: opponent starts with ${-preview} memory.`;
-    else note = `After playing: <b>${preview}</b> memory left.`;
-    if (ui.sel !== null && evolveTargets(g, 0, ui.sel).length) {
-      const d = CARDS[g.sides[0].hand[ui.sel].id], left = g.memory - d.evolveCost;
-      note += ` &nbsp;|&nbsp; Evolving instead costs <b>${d.evolveCost}</b>: ${left < 0 ? `<b>ends your turn</b> (opponent starts with ${-left})` : `<b>${left}</b> left`}.`;
-    }
-  } else if (g.over) note = '';
-  else if (g.turn === 0) note = `Your turn: <b>${g.memory}</b> memory. Passing gives the opponent ${RULES.PASS_MEM}.`;
-  else note = `${g.sides[1].name}'s turn: ${-g.memory} memory.`;
   return `<div class="gauge" data-fx="gauge">
-    <div class="glabel me">◀ YOU</div>
     <div class="gcells">${cells}</div>
-    <div class="glabel foe">ENEMY ▶</div>
-    <button class="btn end passbtn" data-act="pass" ${isMyTurn() ? '' : 'disabled'}>Pass <small>(opp. gets ${RULES.PASS_MEM})</small></button>
-    <div class="gnote">${note}</div>
   </div>`;
 }
 
 function topbar() {
   const fl = Math.min(G.screen === 'map' ? G.floor + 1 : G.floor, RUN.FLOORS);
-  const where = `Act ${actOf(fl - 1) + 1} · Floor ${fl}`;
+  const where = G.tutorial ? 'Tutorial battle' : `Act ${actOf(fl - 1) + 1} · Floor ${fl}`;
   return `<div class="topbar">
     <div class="stat">❤️ ${G.p.life}/${G.p.maxLife}</div>
-    <div class="stat">📍 ${where} <span class="dimtxt">of ${RUN.FLOORS}</span></div>
+    <div class="stat">📍 ${where}${G.tutorial ? '' : ` <span class="dimtxt">of ${RUN.FLOORS}</span>`}</div>
     <div class="stat">🃏 ${G.deck.length} cards</div>
     <div class="stat" title="Your evolution line">${LINES[G.line].icon} ${LINES[G.line].name} line</div>
     <div class="sp"></div>
@@ -597,8 +706,58 @@ function topbar() {
 }
 
 /* ---------------- Screens ---------------- */
+// Keep every name box the same size: shrink the font until a long name fits on one line.
+function fitCardNames(root) {
+  (root || document).querySelectorAll('.c-name').forEach(el => {
+    el.style.fontSize = '';
+    let size = parseFloat(getComputedStyle(el).fontSize);
+    const min = Math.max(7, size * 0.52);
+    while (el.scrollWidth > el.clientWidth + 0.5 && size > min) {
+      size -= 0.4;
+      el.style.fontSize = size + 'px';
+    }
+  });
+}
+
+function hideChipPop() {
+  const pop = document.getElementById('chip-pop');
+  if (pop) { pop.hidden = true; pop.innerHTML = ''; }
+}
+function showChipPop(chip) {
+  const pop = document.getElementById('chip-pop');
+  const id = chip.dataset.pv;
+  const d = CARDS[id];
+  if (!pop || !d) return;
+  const kws = (d.keywords || []).map(k => KW_HELP[k]).filter(Boolean).join('');
+  pop.innerHTML = cardHTML(id, { size: 'pv' }) + (kws ? `<div class="pvkw">${kws}</div>` : '');
+  pop.hidden = false;
+  fitCardNames(pop);
+  const r = chip.getBoundingClientRect();
+  const w = pop.offsetWidth, h = pop.offsetHeight;
+  let left = r.right + 10;
+  if (left + w > window.innerWidth - 8) left = r.left - w - 10;
+  if (left < 8) left = 8;
+  let top = r.top + r.height / 2 - h / 2;
+  if (top + h > window.innerHeight - 8) top = window.innerHeight - h - 8;
+  if (top < 8) top = 8;
+  pop.style.left = left + 'px';
+  pop.style.top = top + 'px';
+}
+
 function render() {
-  if (!G) { $app.innerHTML = PICKING ? screenPick() : screenTitle(); $side.style.display = 'none'; return; }
+  hideChipPop();
+  if (!G) {
+    let html = GLOSSARY ? screenGlossary() : PICKING ? screenPick() : screenTitle();
+    if (MENU_INSPECT) html += inspectHTML(MENU_INSPECT);
+    $app.innerHTML = html;
+    fitCardNames($app);
+    $side.style.display = 'none';
+    const logEl = document.getElementById('log');
+    if (logEl) logEl.style.display = GLOSSARY ? 'none' : '';
+    const search = document.getElementById('gloss-search');
+    if (search && document.activeElement !== search && GLOSSARY && GLOSSARY.q) { search.focus(); search.setSelectionRange(search.value.length, search.value.length); }
+    return;
+  }
   let html = '';
   switch (G.screen) {
     case 'map': html = topbar() + screenMap(); break;
@@ -614,14 +773,13 @@ function render() {
   if (G.inspect) html += inspectHTML();
   if (G.ui && G.ui.prompt) html += promptHTML();
   if (G.toast) html += `<div class="toast">${G.toast}</div>`;
+  html += coachHTML();
   $app.innerHTML = html;
+  fitCardNames($app);
   $side.style.display = G.screen === 'combat' ? 'flex' : 'none';
   if (G.screen === 'combat') renderSide();
   const mw = $app.querySelector('.mapwrap');
-  if (mw) {   // keep the current floor in view
-    const H = RUN.FLOORS * MAP_ROW_H + 20, y = H - 50 - Math.min(G.floor, RUN.FLOORS - 1) * MAP_ROW_H;
-    mw.scrollTop = Math.max(0, y + 10 - mw.clientHeight / 2);
-  }
+  if (mw) mw.scrollLeft = 0;   // each act is its own left-to-right map
   flushFx();
 }
 
@@ -634,7 +792,7 @@ function renderSide() {
 }
 
 // FX that just toggle a CSS class on the target element for a while (ms)
-const CLASS_FX = { shake: 400, flash: 780, land: 600, equipfx: 550, shufflefx: 660 };
+const CLASS_FX = { shake: 360, flash: 700, land: 540, equipfx: 495, shufflefx: 595 };
 
 function flushFx() {
   const q = fxQ; fxQ = [];
@@ -656,13 +814,16 @@ function flushFx() {
 }
 
 function screenTitle() {
-  return `<div class="screen">
-    <div class="big-emoji">🃏</div>
-    <h1>DECK CRAWLER</h1>
-    <p>You are the commander. Build a deck of champions, spells and equipment, then command them through the spire.
-    Every card costs <b>memory</b>. Overspend it and the turn is gone.</p>
-    <button class="btn big" data-act="start">Begin Descent</button>
-    <p style="font-size:.85rem">Click a card to select it, click again to play. Click an untapped champion, then a target to attack (new champions have summoning sickness 🌱 and can't attack until your next turn). Press <b>E</b> to pass.</p>
+  return `<div class="screen menu">
+    <div class="menucard">
+      <h1>Quest for Glory</h1>
+      <p>You are the Commander of your chosen Champion. Build your deck with allies, spells and equipment cards. Venture through the trails and gain eternal glory.</p>
+      <div class="menubtns">
+        <button class="btn big" data-act="start">Start Game</button>
+        <button class="btn big ghost" data-act="tutorial">Tutorial Battle</button>
+        <button class="btn big ghost" data-act="glossary">Card Glossary</button>
+      </div>
+    </div>
   </div>`;
 }
 
@@ -670,7 +831,7 @@ function stageRowHTML(id) {
   const d = CARDS[id];
   const kws = (d.keywords || []).map(k => ({ guard: '🛡️ Guard', evasive: '👁️ Evasive', return: '🔁 Return' })[k]).join(' ');
   return `<div class="stagerow ${d.stage}">
-    <div class="sthead"><span class="stagepill ${d.stage}">${cap(d.stage)}</span> <b>${d.icon} ${d.name}</b></div>
+    <div class="sthead"><span class="stagepill ${d.stage}">${cap(d.stage)}</span> <b>${d.name}</b></div>
     <div class="stmeta">Cost ${d.cost} &middot; Power ${d.power}${kws ? ' &middot; ' + kws : ''}</div>
     ${d.evolveFrom ? `<div class="stevo">Evolve from ${CARDS[d.evolveFrom].name} for a cost of <b>${d.evolveCost}</b></div>` : ''}
     <div class="sttext">${d.text || '<i>No effect</i>'}</div>
@@ -689,7 +850,7 @@ function screenPick() {
     return `<div class="pickcol">
       <div class="pickhead"><span class="pickicon">${L.icon}</span> ${L.name}</div>
       <div class="pickblurb">${L.blurb}</div>
-      <button class="pickcard" data-act="choose" data-line="${key}">${bigCardHTML(L.stages[0], { size: 'md' })}<span class="pickgo">Choose ${L.name}</span></button>
+      <button class="pickcard" data-act="${TUTORIAL ? 'tutochoose' : 'choose'}" data-line="${key}">${bigCardHTML(L.stages[0], { size: 'md' })}<span class="pickgo">${TUTORIAL ? 'Practice as ' : 'Choose '}${L.name}</span></button>
       <div class="ilabel" style="margin:8px 0 2px">Signature cards in your starting deck</div>
       <div class="chips">${sigChips(key)}</div>
       <div class="ilabel" style="margin:8px 0 2px">Adds these 3 cards to your deck</div>
@@ -697,24 +858,85 @@ function screenPick() {
     </div>`;
   }).join('');
   return `<div class="screen pick">
-    <h2>Choose your champion</h2>
-    <p>Your choice adds a <b>Rookie</b>, an <b>Elite</b> and a <b>Hero</b> to your deck. In battle, play the Elite from your hand
-    <b>onto your Rookie</b> to evolve it for a memory discount (and draw a card), then the Hero onto the Elite.</p>
+    <h2>${TUTORIAL ? 'Tutorial: choose a champion' : 'Choose your champion'}</h2>
+    ${TUTORIAL ? '<p>A guided battle against the Goblin Warband. The lesson explains memory, summoning, attacking, equipment, evolution and the rest of the rules as you play.</p>' : ''}
     <div class="pickrow">${opts}</div>
+    ${TUTORIAL ? '<button class="btn ghost" data-act="menu">Back to menu</button>' : ''}
   </div>`;
 }
 
-const MAP_ROW_H = 96;
+/* ---------------- Glossary ---------------- */
+function glossaryTabs() {
+  const tabs = [
+    { id: 'all', label: 'All cards' },
+    { id: 'found', label: '🎴 Obtained while playing' },
+  ];
+  Object.keys(LINES).forEach(k => tabs.push({ id: 'line:' + k, label: LINES[k].icon + ' ' + LINES[k].name + ' deck' }));
+  Object.keys(ENEMIES).forEach(k => tabs.push({ id: 'foe:' + k, label: ENEMIES[k].icon + ' ' + ENEMIES[k].name }));
+  return tabs;
+}
+// Cards a run can still add after you start: fight rewards, elite rewards, campfire recruits and boss drafts.
+// A card counts if at least one champion can find it. Starters, signature cards and enemy cards do not.
+function obtainableEntries() {
+  const can = {};
+  Object.keys(LINES).forEach(key => genericPool(key).forEach(id => { can[id] = true; }));
+  return Object.keys(CARDS).filter(id => can[id]).map(id => ({ id, n: 1 }));
+}
+function glossaryEntries(tab) {
+  let ids;
+  if (tab === 'all') ids = Object.keys(CARDS).map(id => ({ id, n: 1 }));
+  else if (tab === 'found') ids = obtainableEntries();
+  else if (tab.indexOf('line:') === 0) ids = countIds(startDeckFor(tab.slice(5)));
+  else ids = countIds(ENEMIES[tab.slice(4)].deck.map(c => c.id || c));
+  const q = (GLOSSARY.q || '').trim().toLowerCase();
+  if (!q) return ids;
+  return ids.filter(e => {
+    const d = CARDS[e.id];
+    const hay = [d.name, d.text || '', d.type, typeLabel(d), d.stage || '', (d.keywords || []).join(' ')].join(' ').toLowerCase();
+    return hay.indexOf(q) >= 0;
+  });
+}
+function countIds(ids) {
+  const n = {}, order = [];
+  ids.forEach(id => { if (!n[id]) { n[id] = 0; order.push(id); } n[id]++; });
+  return order.map(id => ({ id, n: n[id] }));
+}
+function glossaryGridHTML() {
+  const list = glossaryEntries(GLOSSARY.tab);
+  if (!list.length) return '<p class="glossempty">No cards match that search.</p>';
+  return `<div class="grid">${list.map(e => {
+    const count = e.n > 1 ? `<span class="glosscount">×${e.n}</span>` : '';
+    return `<div class="glosscard">${plainCardHTML(e.id)}${count}</div>`;
+  }).join('')}</div>`;
+}
+function screenGlossary() {
+  const tabs = glossaryTabs().map(t =>
+    `<button class="gtab ${GLOSSARY.tab === t.id ? 'on' : ''}" data-act="glosstab" data-tab="${t.id}">${t.label}</button>`).join('');
+  const n = glossaryEntries(GLOSSARY.tab).length;
+  return `<div class="screen glossary">
+    <div class="glosshead">
+      <h2>Card Glossary</h2>
+      <button class="btn ghost" data-act="menu">Back to menu</button>
+    </div>
+    <input id="gloss-search" class="glosssearch" type="search" placeholder="Search by name, type or text" value="${(GLOSSARY.q || '').replace(/"/g, '&quot;')}" autocomplete="off">
+    <div class="gtabs">${tabs}</div>
+    <div class="glosscountline">${n} card${n === 1 ? '' : 's'}. Hover a card to enlarge it, right-click to inspect.</div>
+    <div id="gloss-results">${glossaryGridHTML()}</div>
+  </div>`;
+}
+
+const MAP_COL_W = 168;
 function screenMap() {
-  const W = 480, rowH = MAP_ROW_H, H = RUN.FLOORS * rowH + 20, F = RUN.FLOORS;
-  const xs = n => n === 1 ? [240] : [90, 240, 390];
-  const pos = (f, i) => ({ x: xs(G.map[f].length)[i], y: H - 50 - f * rowH });
-  let lines = '', nodes = '', labels = '';
-  for (let f = 0; f < F; f++) {
-    if (f % RUN.PER_ACT === 0) labels += `<div class="actlabel" style="top:${pos(f, 0).y + 38}px">${ACT_NAMES[actOf(f)]}</div>`;
+  const act = actOf(Math.min(G.floor, RUN.FLOORS - 1));
+  const f0 = act * RUN.PER_ACT, f1 = f0 + RUN.PER_ACT;
+  const W = RUN.PER_ACT * MAP_COL_W + 90, H = 420;
+  const ys = n => n === 1 ? [H / 2] : [90, H / 2, H - 90];
+  const pos = (f, i) => ({ x: 80 + (f - f0) * MAP_COL_W, y: ys(G.map[f].length)[i] });
+  let lines = '', nodes = '';
+  for (let f = f0; f < f1; f++) {
     G.map[f].forEach((n, i) => {
       const a = pos(f, i);
-      if (f < F - 1) {
+      if (f < f1 - 1) {
         G.map[f + 1].forEach((_, j) => {
           if (connected(G.map, f, i, j)) {
             const b = pos(f + 1, j);
@@ -727,10 +949,17 @@ function screenMap() {
       const done = G.path[f] === i;
       const reach = reachable(f, i);
       nodes += `<button class="node ${n.type} ${done ? 'done' : ''} ${reach ? 'reach' : ''}" style="left:${a.x}px;top:${a.y}px" ${reach ? `data-act="node" data-f="${f}" data-i="${i}"` : 'disabled'} title="${nodeTitle(n)}">${nodeIcon(n)}</button>`;
-      if (n.type === 'boss') nodes += `<div class="bosslabel ${done ? 'done' : ''}" style="left:${a.x}px;top:${a.y + 46}px">${ENEMIES[n.boss].name}</div>`;
+      if (n.type === 'boss') nodes += `<div class="bosslabel ${done ? 'done' : ''}" style="left:${a.x}px;top:${a.y + 52}px">${ENEMIES[n.boss].name}</div>`;
     });
   }
-  return `<div class="mapwrap"><div class="map" style="height:${H}px">${labels}<svg width="${W}" height="${H}">${lines}</svg>${nodes}</div></div>`;
+  const hidden = act < RUN.ACTS - 1
+    ? `<div class="mapfog">Beyond this act, the path is hidden.</div>`
+    : `<div class="mapfog">This is the final act.</div>`;
+  return `<div class="mapwrap"><div class="mapcol">
+    <div class="actbanner">${ACT_NAMES[act]}</div>
+    <div class="map map-lr" style="width:${W}px;height:${H}px"><svg width="${W}" height="${H}">${lines}</svg>${nodes}</div>
+    ${hidden}
+  </div></div>`;
 }
 
 function screenCombat() {
@@ -789,7 +1018,7 @@ function screenRest() {
     <p>You find a quiet moment before the next fight. Choose how to spend it.</p>
     <div class="row">
       <button class="choice" data-act="rest"><div style="font-size:2.4rem">💤</div><b>Rest</b><span>Heal ${amt} life (${Math.round(RUN.REST_PCT * 100)}% of max).</span></button>
-      <button class="choice" data-act="recruit"><div style="font-size:2.4rem">🎴</div><b>Recruit</b><span>See ${RUN.DRAFT_SIZE} champions, spells and equipment. Add up to ${RUN.DRAFT_PICKS} to your deck.</span></button>
+      <button class="choice" data-act="recruit"><div style="font-size:2.4rem">🎴</div><b>Recruit</b><span>See ${RUN.DRAFT_SIZE} champions, allies, spells and equipment. Add up to ${RUN.DRAFT_PICKS} to your deck.</span></button>
       <button class="choice" data-act="purgeopen"><div style="font-size:2.4rem">🗑️</div><b>Purge</b><span>Permanently remove a card from your deck.</span></button>
     </div>
   </div>`;
@@ -824,8 +1053,10 @@ function screenEnd(win) {
   return `<div class="screen">
     <div class="big-emoji">${win ? '🏆' : '💀'}</div>
     <h1>${win ? 'VICTORY' : 'DEFEAT'}</h1>
-    <p>${win ? `${ENEMIES[BOSS_ORDER[BOSS_ORDER.length - 1]].name} falls. You conquered the spire with a ${G.deck.length}-card deck.` : `Your commander fell on floor ${G.floor} (Act ${actOf(Math.max(0, G.floor - 1)) + 1}) with a ${G.deck.length}-card deck.`}</p>
-    <button class="btn big" data-act="start">${win ? 'Play Again' : 'Try Again'}</button>
+    <p>${G.tutorial
+      ? (win ? 'You won the practice battle. Ready for a real run?' : 'Your commander fell in the practice battle. Try again, or start a real run.')
+      : (win ? `${ENEMIES[BOSS_ORDER[BOSS_ORDER.length - 1]].name} falls. You conquered the spire with a ${G.deck.length}-card deck.` : `Your commander fell on floor ${G.floor} (Act ${actOf(Math.max(0, G.floor - 1)) + 1}) with a ${G.deck.length}-card deck.`)}</p>
+    <button class="btn big" data-act="${G.tutorial ? 'menu' : 'start'}">${G.tutorial ? 'Back to menu' : win ? 'Play Again' : 'Try Again'}</button>
   </div>`;
 }
 
@@ -886,14 +1117,17 @@ function showPV(id, equips, pw) {
     ${eq.length ? `<div class="pveq">Attached: ${eq.map(e => e.icon + ' ' + e.name + (e.text ? ' (' + e.text + ')' : '')).join('<br>')}</div>` : ''}
     <div class="pvkw">${[...new Set(kwText)].map(k => `<div>${KW_HELP[k]}</div>`).join('')}</div>
     <div class="pvhint">${d.type === 'champion' ? 'Click it on the field to inspect the full stack.' : 'Right-click any card to inspect it.'}</div>`;
+  fitCardNames(document.getElementById('preview'));
 }
 
-function inspectHTML() {
-  const ins = G.inspect, g = G.g;
+function inspectHTML(ins) {
+  ins = ins || (G && G.inspect);
+  if (!ins) return '';
+  const g = G && G.g;
   let champ = null, id = ins.id;
   if (ins.side != null) {
     champ = g && g.sides[ins.side].field[ins.idx];
-    if (!champ) { G.inspect = null; return ''; }
+    if (!champ) { if (G) G.inspect = null; else MENU_INSPECT = null; return ''; }
     id = champ.card.id;
   }
   const d = CARDS[id];
@@ -935,7 +1169,8 @@ function inspectHTML() {
     body = `<div class="ibig">${bigCardHTML(id, { size: 'xl' })}</div>
       ${(d.keywords || []).length ? `<div class="ikw">${d.keywords.map(k => `<div>${KW_HELP[k]}</div>`).join('')}</div>` : ''}`;
   }
-  return `<div class="modal inspect" data-act="closeinspect">
+  const gloss = !G && GLOSSARY;
+  return `<div class="modal inspect${gloss ? ' gloss' : ''}" data-act="closeinspect">
     <div class="ibody" data-act="noop">${body}<button class="btn ghost" data-act="closeinspect">Close (Esc)</button></div>
   </div>`;
 }
@@ -954,10 +1189,18 @@ function effectLines(d) {
 }
 
 document.addEventListener('mouseover', ev => {
+  const chip = ev.target.closest('.chip[data-pv]');
+  if (chip) { showChipPop(chip); return; }
   const el = ev.target.closest('[data-pv]');
   if (!el) return;
   const parts = el.dataset.pv.split('|');
   showPV(parts[0], parts[1] ? parts[1].split(',') : [], parts[2]);
+});
+document.addEventListener('mouseout', ev => {
+  const chip = ev.target.closest && ev.target.closest('.chip[data-pv]');
+  if (!chip) return;
+  if (ev.relatedTarget && chip.contains(ev.relatedTarget)) return;
+  hideChipPop();
 });
 
 /* ---------------- Input ---------------- */
@@ -966,9 +1209,16 @@ $app.addEventListener('click', ev => {
   if (!el) return;
   const act = el.dataset.act;
   switch (act) {
-    case 'start': showPick(); break;
+    case 'start': showPick(false); break;
+    case 'tutorial': showPick(true); break;
+    case 'glossary': showGlossary(); break;
+    case 'menu': showTitle(); break;
+    case 'tutochoose': startTutorial(el.dataset.line); break;
+    case 'glosstab': GLOSSARY.tab = el.dataset.tab; MENU_INSPECT = null; render(); break;
+    case 'coachnext': coachAdvance(null); render(); break;
+    case 'coachskip': if (G) G.coach = null; render(); break;
     case 'choose': newRun(el.dataset.line); break;
-    case 'restart': if (confirm('Abandon this run?')) showPick(); break;
+    case 'restart': if (confirm(G.tutorial ? 'Leave the tutorial?' : 'Abandon this run?')) showTitle(); break;
     case 'node': enterNode(+el.dataset.f, +el.dataset.i); break;
     case 'hand': clickHand(+el.dataset.i); break;
     case 'slot': clickSlot(+el.dataset.s, +el.dataset.i); break;
@@ -978,7 +1228,7 @@ $app.addEventListener('click', ev => {
     case 'viewdeck': G.modal = 'deck'; render(); break;
     case 'closemodal': G.modal = null; render(); break;
     case 'noop': break;
-    case 'closeinspect': G.inspect = null; render(); break;
+    case 'closeinspect': if (G) G.inspect = null; MENU_INSPECT = null; render(); break;
     case 'beginattack': beginAttack(+el.dataset.i); break;
     case 'block': {
       const p = G.ui.prompt; G.ui.prompt = null; render(); p.resolve(+el.dataset.i < 0 ? null : +el.dataset.i); break;
@@ -1013,16 +1263,33 @@ $app.addEventListener('click', ev => {
 // Right-click any card to inspect it (works for hand cards too, where left-click selects/plays).
 $app.addEventListener('contextmenu', ev => {
   const el = ev.target.closest('[data-pv]');
-  if (!el || !G) return;
+  if (!el) return;
   ev.preventDefault();
   const cell = el.closest('.cell[data-s]');
-  if (cell && el === cell) G.inspect = { side: +cell.dataset.s, idx: +cell.dataset.i };
-  else G.inspect = { id: el.dataset.pv.split('|')[0] };
+  const ins = (cell && el === cell && G) ? { side: +cell.dataset.s, idx: +cell.dataset.i } : { id: el.dataset.pv.split('|')[0] };
+  if (G) { G.inspect = ins; coachAdvance('inspect'); } else MENU_INSPECT = ins;
   render();
 });
 
+document.addEventListener('input', ev => {
+  if (ev.target.id !== 'gloss-search' || !GLOSSARY) return;
+  GLOSSARY.q = ev.target.value;
+  const box = document.getElementById('gloss-results');
+  if (box) { box.innerHTML = glossaryGridHTML(); fitCardNames(box); }
+  const line = document.querySelector('.glosscountline');
+  const n = glossaryEntries(GLOSSARY.tab).length;
+  if (line) line.textContent = n + ' card' + (n === 1 ? '' : 's') + '. Hover a card to enlarge it, right-click to inspect.';
+});
+
 document.addEventListener('keydown', ev => {
-  if (!G) return;
+  if (ev.target && (ev.target.tagName === 'INPUT' || ev.target.tagName === 'TEXTAREA')) {
+    if (ev.key === 'Escape' && GLOSSARY) { showTitle(); }
+    return;
+  }
+  if (!G) {
+    if (ev.key === 'Escape' && MENU_INSPECT) { MENU_INSPECT = null; render(); }
+    return;
+  }
   if (ev.key === 'Escape' && G.inspect) { G.inspect = null; render(); return; }
   if (G.screen !== 'combat') return;
   if (G.inspect) return;

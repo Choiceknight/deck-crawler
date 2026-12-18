@@ -79,6 +79,32 @@ card('amulet',  { name: 'Vampiric Amulet', type: 'equipment', cost: 2, power: 1,
 card('charm',   { name: 'Lucky Charm', type: 'equipment', cost: 1, power: 1, icon: '🍀', rarity: 'common', target: 'ownChamp', text: '+1 Power. On attack: draw 1 card.',
                   onAttack: (g, s) => draw(g, s, 1) });
 
+/* ---------------- Reward-pool cards ----------------
+   Not in any starting deck, so every line can find them in fight rewards,
+   elite rewards, campfire recruits and boss drafts. */
+card('griffin', { name: 'Griffin Scout', type: 'champion', cost: 3, power: 3, icon: '🦅', rarity: 'uncommon', keywords: ['evasive'],
+  text: 'On attack: deal 2 damage to the enemy commander.', onAttack: function (g, s) { dealCommander(g, opp(s), 2); } });
+card('banner',  { name: 'Banner Knight', type: 'champion', cost: 4, power: 5, icon: '🚩', rarity: 'uncommon', keywords: ['guard'],
+  text: 'On play: heal your commander 3.', onPlay: function (g, s) { heal(g, s, 3); } });
+card('chaplain',{ name: 'War Chaplain', type: 'champion', cost: 3, power: 2, icon: '✝️', rarity: 'uncommon',
+  text: 'On play: heal your commander 4.', onPlay: function (g, s) { heal(g, s, 4); } });
+card('lancer',  { name: 'Sky Lancer', type: 'champion', cost: 5, power: 6, icon: '🏇', rarity: 'uncommon', keywords: ['evasive'],
+  text: 'On attack: deal 4 damage to the enemy commander.', onAttack: function (g, s) { dealCommander(g, opp(s), 4); } });
+card('marshal', { name: 'Siege Captain', type: 'champion', cost: 5, power: 8, icon: '🎖️', rarity: 'uncommon',
+  text: 'On play: draw 1 card.', onPlay: function (g, s) { draw(g, s, 1); } });
+card('rations', { name: 'Field Rations', type: 'spell', cost: 2, icon: '🍖', rarity: 'uncommon',
+  text: 'Heal your commander 6. Draw 1 card.', play: function (g, s) { heal(g, s, 6); draw(g, s, 1); } });
+card('volley',  { name: 'Volley Fire', type: 'spell', cost: 3, icon: '🏹', rarity: 'uncommon',
+  text: 'Deal 8 damage to the enemy commander.', play: function (g, s) { dealCommander(g, opp(s), 8); } });
+card('meteor',  { name: 'Meteor Strike', type: 'spell', cost: 4, icon: '☄️', rarity: 'uncommon', target: 'enemyChamp', aiKind: 'removal',
+  valid: function (g, s, c) { return power(c) <= 10; },
+  text: 'Destroy an enemy champion with Power 10 or less. Deal 3 damage to the enemy commander.',
+  play: function (g, s, x) { destroyChamp(g, x.target.s, x.target.i); dealCommander(g, opp(s), 3); } });
+card('mail',    { name: 'Guardian Mail', type: 'equipment', cost: 2, power: 1, icon: '🛡️', rarity: 'uncommon', target: 'ownChamp', keywords: ['guard'],
+  text: '+1 Power. Guard. When the champion is destroyed: heal your commander 3.', onDestroy: function (g, s) { heal(g, s, 3); } });
+card('sunspear',{ name: 'Sunspear', type: 'equipment', cost: 3, power: 2, icon: '🔱', rarity: 'uncommon', target: 'ownChamp', keywords: ['evasive'],
+  text: '+2 Power. Evasive. On attack: deal 2 damage to the enemy commander.', onAttack: function (g, s) { dealCommander(g, opp(s), 2); } });
+
 /* ---------------- Enemy-only champions ---------------- */
 function enemyCard(id, o) { o.enemyOnly = true; o.type = 'champion'; o.rarity = 'enemy'; card(id, o); }
 enemyCard('x_grunt',   { name: 'Goblin Grunt',  cost: 1, power: 2, icon: '👺', text: '' });
@@ -158,20 +184,20 @@ lineCard('mag1', 'mage', 'rookie', { name: 'Sonya - The Mage in Training', cost:
 lineCard('mag2', 'mage', 'elite',  { name: 'Sonya - The Wandering Mage', cost: 4, power: 4, icon: '🧙‍♀️',
   text: 'On play or evolve: draw 1 card. On attack: draw 1 card.',
   onPlay: function (g, s) { draw(g, s, 1); }, onAttack: function (g, s) { draw(g, s, 1); } });
-lineCard('mag3', 'mage', 'hero',   { name: 'Sonya - The All Knowing Archon', cost: 6, power: 6, icon: '🌌',
-  text: 'On play or evolve: draw 2 cards and gain 2 memory.',
-  onPlay: function (g, s) { draw(g, s, 2); gainMemory(g, s, 2); } });
+lineCard('mag3', 'mage', 'hero',   { name: 'Sonya - The All Knowing Archon', cost: 6, power: 7, icon: '🌌',
+  text: 'On play or evolve: draw 2 cards, gain 2 memory, and deal 6 damage to the enemy commander.',
+  onPlay: function (g, s) { draw(g, s, 2); gainMemory(g, s, 2); dealCommander(g, opp(s), 6); } });
 themeCard('mag_imp', 'mage', 'champion', { name: 'Spark Imp', cost: 2, power: 3, icon: '👿',
-  text: 'On play: deal 3 damage to the enemy commander.', onPlay: function (g, s) { dealCommander(g, opp(s), 3); } });
+  text: 'On play: deal 4 damage to the enemy commander.', onPlay: function (g, s) { dealCommander(g, opp(s), 4); } });
 themeCard('mag_familiar', 'mage', 'champion', { name: 'Arcane Familiar', cost: 1, power: 1, icon: '🐈‍⬛', keywords: ['evasive'],
   text: 'On play: draw 1 card.', onPlay: function (g, s) { draw(g, s, 1); } });
 themeCard('mag_golem', 'mage', 'champion', { name: 'Rune Golem', cost: 4, power: 6, icon: '🪨', keywords: ['guard'],
   text: 'On play: draw 1 card.', onPlay: function (g, s) { draw(g, s, 1); } });
 themeCard('mag_arcane', 'mage', 'spell', { name: 'Arcane Missile', cost: 1, icon: '💫',
-  text: 'Deal 4 damage to the enemy commander.', play: function (g, s) { dealCommander(g, opp(s), 4); } });
+  text: 'Deal 6 damage to the enemy commander.', play: function (g, s) { dealCommander(g, opp(s), 6); } });
 themeCard('mag_fire', 'mage', 'spell', { name: 'Fireball', cost: 3, icon: '☄️', target: 'enemyChamp', aiKind: 'removal',
-  valid: function (g, s, c) { return power(c) <= 6; }, text: 'Destroy an enemy champion with Power 6 or less. Deal 3 damage to the enemy commander.',
-  play: function (g, s, x) { destroyChamp(g, x.target.s, x.target.i); dealCommander(g, opp(s), 3); } });
+  valid: function (g, s, c) { return power(c) <= 8; }, text: 'Destroy an enemy champion with Power 8 or less. Deal 4 damage to the enemy commander.',
+  play: function (g, s, x) { destroyChamp(g, x.target.s, x.target.i); dealCommander(g, opp(s), 4); } });
 themeCard('mag_frost', 'mage', 'spell', { name: 'Frost Nova', cost: 2, icon: '❄️',
   text: 'Suspend all enemy champions (they can be attacked and cannot block).',
   play: function (g, s) { champs(g, opp(s)).forEach(function (x) { suspendChamp(g, opp(s), x.i); }); } });
@@ -185,12 +211,13 @@ themeCard('mag_orb', 'mage', 'equipment', { name: 'Orb of Embers', cost: 2, powe
   text: '+2 Power. On attack: deal 3 damage to the enemy commander.', onAttack: function (g, s) { dealCommander(g, opp(s), 3); } });
 
 /* ===== Shinobi: Reno. Evasive strikers, assassinations and burst damage. ===== */
-lineCard('shi1', 'shinobi', 'rookie', { name: 'Reno - The Ninja', cost: 2, power: 2, icon: '🥷', keywords: ['evasive'], text: '' });
+lineCard('shi1', 'shinobi', 'rookie', { name: 'Reno - The Ninja', cost: 2, power: 3, icon: '🥷', keywords: ['evasive'], text: '' });
 lineCard('shi2', 'shinobi', 'elite',  { name: 'Reno - The Shadow', cost: 4, power: 4, icon: '🌑', keywords: ['evasive'],
-  text: 'When it damages the commander: draw 1 card.', onHitCommander: function (g, s) { draw(g, s, 1); } });
-lineCard('shi3', 'shinobi', 'hero',   { name: 'Reno - The Unseen Shinobi', cost: 6, power: 6, icon: '🌫️', keywords: ['evasive'],
-  text: 'When it damages the commander: draw 1 card and deal 2 more damage.',
-  onHitCommander: function (g, s) { draw(g, s, 1); dealCommander(g, opp(s), 2); } });
+  text: 'When it damages the commander: draw 1 card and heal your commander 2.',
+  onHitCommander: function (g, s) { draw(g, s, 1); heal(g, s, 2); } });
+lineCard('shi3', 'shinobi', 'hero',   { name: 'Reno - The Unseen Shinobi', cost: 6, power: 7, icon: '🌫️', keywords: ['evasive'],
+  text: 'When it damages the commander: draw 1 card and deal 4 more damage.',
+  onHitCommander: function (g, s) { draw(g, s, 1); dealCommander(g, opp(s), 4); } });
 themeCard('shi_scout', 'shinobi', 'champion', { name: 'Shadow Scout', cost: 1, power: 1, icon: '👤', keywords: ['evasive'],
   text: 'On play: draw 1 card.', onPlay: function (g, s) { draw(g, s, 1); } });
 themeCard('shi_kunoichi', 'shinobi', 'champion', { name: 'Kunoichi', cost: 3, power: 4, icon: '🧝‍♀️', keywords: ['evasive'],
@@ -199,14 +226,15 @@ themeCard('shi_smoke', 'shinobi', 'champion', { name: 'Smoke Bomber', cost: 3, p
   text: 'On play: suspend the strongest enemy champion.',
   onPlay: function (g, s) { var t = strongestChamp(g, opp(s)); if (t) suspendChamp(g, opp(s), t.i); } });
 themeCard('shi_master', 'shinobi', 'champion', { name: 'Blade Master', cost: 4, power: 6, icon: '🗡️',
-  text: 'On attack: deal 3 damage to the enemy commander.', onAttack: function (g, s) { dealCommander(g, opp(s), 3); } });
+  text: 'On attack: deal 5 damage to the enemy commander.', onAttack: function (g, s) { dealCommander(g, opp(s), 5); } });
 themeCard('shi_silent', 'shinobi', 'spell', { name: 'Silent Strike', cost: 1, icon: '🔪', target: 'enemyChamp', aiKind: 'removal',
   valid: function (g, s, c) { return c.suspended; }, text: 'Destroy a suspended enemy champion.',
   play: function (g, s, x) { destroyChamp(g, x.target.s, x.target.i); } });
-themeCard('shi_vanish', 'shinobi', 'spell', { name: 'Vanish', cost: 1, icon: '🌫️',
-  text: 'Your commander is immune to damage until your next turn.', play: function (g, s) { setWard(g, s); } });
 themeCard('shi_flurry', 'shinobi', 'spell', { name: 'Shuriken Flurry', cost: 2, icon: '⭐',
-  text: 'Deal 5 damage to the enemy commander.', play: function (g, s) { dealCommander(g, opp(s), 5); } });
+  text: 'Deal 7 damage to the enemy commander.', play: function (g, s) { dealCommander(g, opp(s), 7); } });
+themeCard('shi_vanish', 'shinobi', 'spell', { name: 'Vanish', cost: 1, icon: '🌫️',
+  text: 'Your commander is immune to damage until your next turn. Heal your commander 5.',
+  play: function (g, s) { setWard(g, s); heal(g, s, 5); } });
 themeCard('shi_ambush', 'shinobi', 'spell', { name: 'Ambush', cost: 1, icon: '🌙',
   text: 'Your Evasive champions get +3 Power this turn.',
   play: function (g, s) { champs(g, s).forEach(function (x) { if (hasKw(x.c, 'evasive')) { x.c.buff += 3; ev(g, 'buff', s, x.i, 3); } }); } });

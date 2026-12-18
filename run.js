@@ -5,8 +5,8 @@
 
    The map is 4 acts. Every act is 4 floors:
        floor 1  fights (elites from act 3 on)
-       floor 2  fights / elites (from act 2) / campfires
-       floor 3  campfires (rest, recruit or purge before the boss)
+       floor 2  fights / elites (from act 2); Acts 3 and 4 sometimes add a second campfire here
+       floor 3  one campfire before the boss, plus fights
        floor 4  the act's BOSS (single node)
    So a run always contains 4 boss fights (BOSS_ORDER in cards.js), the last one being the final boss.
    ========================================================= */
@@ -22,6 +22,7 @@ RUN.ELITE_MAXLIFE = 5;       // max life gained for beating an elite
 RUN.BOSS_MAXLIFE = 8;        // max life gained for beating a boss (plus a 40% heal and a draft)
 RUN.BOSS_HEAL_PCT = 0.4;
 RUN.ACT_LIFE_SCALE = 0.08;   // regular enemies get +8% life per act
+RUN.ACT1_LIFE_SCALE = 0.85;  // act 1 enemies (fights and the boss) have 15% less life so those fights end sooner
 
 function rpick(a) { return a[Math.floor(Math.random() * a.length)]; }
 function actOf(f) { return Math.floor(f / RUN.PER_ACT); }
@@ -29,18 +30,30 @@ function isBossFloor(f) { return f % RUN.PER_ACT === RUN.PER_ACT - 1; }
 
 function genMap() {
   var floors = [];
-  for (var f = 0; f < RUN.FLOORS; f++) {
-    var act = actOf(f), l = f % RUN.PER_ACT;
-    if (isBossFloor(f)) { floors.push([{ type: 'boss', boss: BOSS_ORDER[act] }]); continue; }
-    var row = [];
-    for (var i = 0; i < 3; i++) {
-      var type, r = Math.random();
-      if (l === 0) type = act >= 2 && r < 0.25 ? 'elite' : 'fight';
-      else if (l === 1) type = r < 0.5 ? 'fight' : (r < 0.75 && act >= 1 ? 'elite' : 'rest');
-      else type = 'rest';
-      row.push({ type: type });
+  for (var act = 0; act < RUN.ACTS; act++) {
+    var rows = [[], [], []];
+    var i, r;
+    // Opening floor: fights, with elites from act 3.
+    for (i = 0; i < 3; i++) rows[0].push({ type: act >= 2 && Math.random() < 0.25 ? 'elite' : 'fight' });
+    // Middle floor: fights and elites. Acts 3 and 4 may add their extra campfire here.
+    for (i = 0; i < 3; i++) {
+      r = Math.random();
+      rows[1].push({ type: r < 0.55 || act === 0 ? 'fight' : 'elite' });
     }
-    floors.push(row);
+    // Floor before the boss. The act's campfire sits in the middle, which every path can reach.
+    for (i = 0; i < 3; i++) rows[2].push({ type: 'fight' });
+    rows[2][1].type = 'rest';
+    // Acts 3 and 4 have a 50% chance of one extra campfire, never on the opening floor.
+    if (act >= 2 && Math.random() < 0.5) {
+      var slots = [];
+      for (i = 0; i < 3; i++) {
+        slots.push([1, i]);
+        if (rows[2][i].type !== 'rest') slots.push([2, i]);
+      }
+      var extra = rpick(slots);
+      rows[extra[0]][extra[1]].type = 'rest';
+    }
+    floors.push(rows[0], rows[1], rows[2], [{ type: 'boss', boss: BOSS_ORDER[act] }]);
   }
   return floors;
 }
@@ -53,9 +66,11 @@ function connected(map, f, i, j) {
 // Which enemy deck do you face at this node, and how much extra life does it get?
 function encounterFor(type, f) {
   var act = actOf(f);
-  if (type === 'boss') return { key: BOSS_ORDER[act], scale: 1 };
+  if (type === 'boss') return { key: BOSS_ORDER[act], scale: act === 0 ? RUN.ACT1_LIFE_SCALE : 1 };
   var tier = type === 'elite' ? 'elite' : act === 0 ? 'easy' : act === 1 ? (Math.random() < 0.5 ? 'easy' : 'hard') : 'hard';
-  return { key: rpick(ENCOUNTERS[tier]), scale: 1 + RUN.ACT_LIFE_SCALE * act };
+  var scale = 1 + RUN.ACT_LIFE_SCALE * act;
+  if (act === 0) scale = RUN.ACT1_LIFE_SCALE;
+  return { key: rpick(ENCOUNTERS[tier]), scale: scale };
 }
 
 /* ---------------- Generic card pool ----------------
