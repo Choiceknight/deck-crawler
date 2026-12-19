@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Evolution cinematic</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #12101a; color: #ece6f7; font-family: "Segoe UI", system-ui, sans-serif; overflow: hidden; }
+  .stage { position: relative; height: 100%; }
+  .field {
+    position: absolute; inset: 0;
+    background: radial-gradient(ellipse at top, #231c36 0%, #12101a 70%);
+  }
+  .board {
+    position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%);
+    width: min(920px, 92vw); height: min(520px, 68vh);
+    display: grid; grid-template-columns: 150px 1fr 150px; gap: 18px; align-items: center;
+  }
+  .cmdr, .zone {
+    border: 2px solid #3a3156; border-radius: 12px; background: rgba(0,0,0,.35);
+  }
+  .cmdr { height: 170px; display: grid; place-items: center; color: #f2c14e; font-weight: 700; }
+  .zones { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .zone { height: 150px; }
+  .zone.filled { background: #1a2744 center/cover no-repeat; border-color: #6a58a8; }
+  .controls {
+    position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%);
+    display: flex; flex-direction: column; gap: 8px; align-items: center; z-index: 5;
+  }
+  .controls .rowbtns { display: flex; gap: 10px; }
+  button {
+    font: inherit; color: #ece6f7; cursor: pointer;
+    background: linear-gradient(#4a3a78, #372b5a);
+    border: 1px solid #6a58a8; border-radius: 8px; padding: 10px 16px; font-weight: 600;
+  }
+  button.on { border-color: #f2c14e; color: #f2c14e; }
+  .cine {
+    position: absolute; inset: 0; z-index: 4; pointer-events: none;
+    display: none; align-items: center; justify-content: center;
+  }
+  .cine.on { display: flex; }
+  .veil {
+    position: absolute; inset: 0; background: rgba(6, 4, 12, 0);
+    animation: veil 3s ease forwards;
+  }
+  .burst {
+    position: absolute; width: 18px; height: 18px; border-radius: 50%;
+    background: #fff6d2; opacity: 0;
+    box-shadow: 0 0 40px 20px rgba(255, 220, 120, .0);
+  }
+  .rays {
+    position: absolute; width: 980px; height: 980px; border-radius: 50%;
+    -webkit-mask-image: radial-gradient(circle, transparent 0%, #000 10%, #000 28%, rgba(0,0,0,.55) 48%, transparent 72%);
+    mask-image: radial-gradient(circle, transparent 0%, #000 10%, #000 28%, rgba(0,0,0,.55) 48%, transparent 72%);
+    filter: blur(.4px);
+    opacity: 0; transform: scale(.35);
+  }
+  .portrait {
+    position: relative; width: min(520px, 72vw); height: min(300px, 42vh);
+    border-radius: 16px; overflow: hidden; border: 2px solid rgba(242, 193, 78, .0);
+    box-shadow: 0 18px 50px rgba(0,0,0,.55);
+    opacity: 0; transform: scale(.86);
+  }
+  .portrait img {
+    position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 18%;
+  }
+  .portrait .next { opacity: 0; }
+  .flash {
+    position: absolute; inset: 0; background: #fff8e4; opacity: 0;
+  }
+  .caption {
+    position: absolute; left: 0; right: 0; bottom: 18%;
+    text-align: center; opacity: 0; transform: translateY(12px);
+  }
+  .caption .stage-name { color: #f2c14e; letter-spacing: .28em; font-size: .85rem; font-weight: 800; }
+  .caption .who { margin-top: 6px; font-size: 1.7rem; font-weight: 800; letter-spacing: .04em; text-shadow: 0 2px 16px #000; }
+  .cine.jaden.elite .rays, .cine.elite .rays {
+    background:
+      radial-gradient(circle, rgba(230, 242, 255, .65) 0%, rgba(160, 200, 255, .2) 16%, rgba(140, 180, 255, 0) 34%),
+      repeating-conic-gradient(from 0deg,
+        rgba(210, 230, 255, 0) 0deg,
+        rgba(220, 236, 255, .08) 5deg,
+        rgba(236, 246, 255, .7) 8deg,
+        rgba(170, 205, 255, .16) 12deg,
+        rgba(210, 230, 255, 0) 16deg);
+  }
+  .cine.jaden.hero .rays, .cine.hero .rays {
+    background:
+      radial-gradient(circle, rgba(255, 246, 210, .78) 0%, rgba(255, 206, 90, .26) 16%, rgba(255, 180, 60, 0) 36%),
+      repeating-conic-gradient(from 0deg,
+        rgba(255, 236, 180, 0) 0deg,
+        rgba(255, 226, 150, .1) 5deg,
+        rgba(255, 244, 200, .82) 8deg,
+        rgba(255, 196, 80, .22) 12deg,
+        rgba(255, 236, 180, 0) 16deg);
+  }
+  .stars, .astro, .mist { display: none; }
+  .cine.sonya .rays, .cine.reno .rays { display: none; }
+  .cine.sonya .stars, .cine.sonya .astro { display: block; }
+  .cine.reno .mist { display: block; }
+  .stars { position: absolute; inset: 0; opacity: 0; }
+  .stars i {
+    position: absolute; border-radius: 50%; background: #f4ecff;
+    box-shadow: 0 0 10px 3px rgba(196, 170, 255, .95);
+  }
+  .stars i.gold { background: #ffe7a8; box-shadow: 0 0 12px 3px rgba(255, 210, 120, .9); }
+  .astro {
+    position: absolute; width: min(1100px, 98vw); height: min(760px, 92vh);
+    opacity: 0; overflow: visible;
+  }
+  .astro circle, .astro line, .astro polyline {
+    fill: none; stroke: rgba(226, 206, 255, .88); stroke-width: 1.8;
+  }
+  .astro .ring2 { stroke: rgba(255, 224, 150, .75); stroke-dasharray: 4 8; stroke-width: 1.6; }
+  .astro .starpt { fill: #fff6d8; stroke: none; filter: drop-shadow(0 0 4px #ffe7a8); }
+  .mist {
+    position: absolute; left: 50%; top: 50%; width: 0; height: 0;
+    opacity: 0; overflow: visible;
+  }
+  .mist span {
+    position: absolute; left: 0; top: 0; border-radius: 50%;
+    background: radial-gradient(circle, rgba(78, 80, 88, .95) 0%, rgba(58, 60, 68, .78) 40%, rgba(42, 44, 50, .32) 66%, transparent 78%);
+    filter: blur(14px);
+    transform: translate(-50%, -50%) scale(.4);
+  }
+  .mist .core {
+    width: 420px; height: 260px;
+    background: radial-gradient(circle, rgba(64, 66, 74, .96) 0%, rgba(48, 50, 56, .75) 50%, transparent 76%);
+    filter: blur(18px);
+  }
+  .cine.sonya .flash { background: #efe6ff; }
+  .cine.reno .flash { background: #d5d8e4; }
+  .cine.sonya .caption .stage-name { color: #d7c4ff; }
+  .cine.reno .caption .stage-name { color: #c5cde0; }
+  .cine.play .veil { animation: veil 3s ease forwards; }
+  .cine.play .portrait { animation: rise 3s ease forwards; }
+  .cine.play .portrait .from { animation: fromfade 3s ease forwards; }
+  .cine.play .portrait .next { animation: tofade 3s ease forwards; }
+  .cine.play .rays { animation: rays 3s ease forwards; }
+  .cine.play .stars { animation: starsin 3s ease forwards; }
+  .cine.play .stars i { animation: twinkle 3s ease-in-out forwards; }
+  .cine.play .astro { animation: astroin 3s ease forwards; }
+  .cine.play .astro .spin { animation: astrospin 3s linear forwards; transform-origin: 400px 230px; }
+  .cine.play .mist { animation: mistin 3s ease forwards; }
+  .cine.play .mist span { animation: smokebleed 3s ease-out forwards; }
+  .cine.play .burst { animation: burst 3s ease forwards; }
+  .cine.play .flash { animation: flash 3s ease forwards; }
+  .cine.play .caption { animation: caption 3s ease forwards; }
+  @keyframes veil {
+    0% { background: rgba(6, 4, 12, 0); }
+    12% { background: rgba(6, 4, 12, .72); }
+    82% { background: rgba(6, 4, 12, .72); }
+    100% { background: rgba(6, 4, 12, 0); }
+  }
+  @keyframes rise {
+    0% { opacity: 0; transform: scale(.86); border-color: rgba(242,193,78,0); }
+    14% { opacity: 1; transform: scale(1); border-color: rgba(242,193,78,.55); }
+    42% { transform: scale(1.03); }
+    50% { transform: scale(1.08); filter: brightness(1.8); }
+    58% { transform: scale(1); filter: brightness(1); }
+    84% { opacity: 1; transform: scale(1); }
+    100% { opacity: 0; transform: scale(.96); }
+  }
+  @keyframes fromfade {
+    0%, 46% { opacity: 1; filter: none; }
+    52% { opacity: 0; filter: brightness(2.4); }
+    100% { opacity: 0; }
+  }
+  @keyframes tofade {
+    0%, 50% { opacity: 0; }
+    58% { opacity: 1; }
+    100% { opacity: 1; }
+  }
+  @keyframes rays {
+    0%, 16% { opacity: 0; transform: scale(.28) rotate(0deg); }
+    32% { opacity: .85; transform: scale(.82) rotate(8deg); }
+    48% { opacity: 1; transform: scale(1.05) rotate(14deg); }
+    58% { opacity: 1; transform: scale(1.18) rotate(18deg); }
+    74% { opacity: .45; transform: scale(1.32) rotate(24deg); }
+    100% { opacity: 0; transform: scale(1.48) rotate(30deg); }
+  }
+  @keyframes burst {
+    0%, 44% { opacity: 0; box-shadow: 0 0 0 0 rgba(255, 230, 150, 0); }
+    50% { opacity: 1; box-shadow: 0 0 80px 40px rgba(255, 220, 120, .85); }
+    62% { opacity: 0; box-shadow: 0 0 140px 80px rgba(255, 220, 120, 0); }
+    100% { opacity: 0; }
+  }
+  @keyframes flash {
+    0%, 46% { opacity: 0; }
+    51% { opacity: .92; }
+    60% { opacity: 0; }
+    100% { opacity: 0; }
+  }
+  @keyframes caption {
+    0%, 58% { opacity: 0; transform: translateY(12px); }
+    68% { opacity: 1; transform: translateY(0); }
+    86% { opacity: 1; }
+    100% { opacity: 0; }
+  }
+  @keyframes starsin {
+    0%, 10% { opacity: 0; }
+    24% { opacity: 1; }
+    82% { opacity: 1; }
+    100% { opacity: 0; }
+  }
+  @keyframes twinkle {
+    0%, 18% { opacity: .25; transform: scale(.6); }
+    36% { opacity: 1; transform: scale(1.25); }
+    52% { opacity: .45; transform: scale(.8); }
+    68% { opacity: 1; transform: scale(1.1); }
+    100% { opacity: 0; transform: scale(.7); }
+  }
+  @keyframes astroin {
+    0%, 12% { opacity: 0; transform: scale(.82); }
+    28% { opacity: .95; transform: scale(1); }
+    78% { opacity: .9; transform: scale(1.04); }
+    100% { opacity: 0; transform: scale(1.08); }
+  }
+  @keyframes astrospin {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(28deg); }
+  }
+  @keyframes mistin {
+    0%, 8% { opacity: 0; }
+    22% { opacity: 1; }
+    80% { opacity: 1; }
+    100% { opacity: 0; }
+  }
+  @keyframes smokebleed {
+    0% { opacity: 0; transform: translate(-50%, -50%) scale(.28); }
+    22% { opacity: .95; transform: translate(-50%, -50%) scale(.7); }
+    55% { opacity: .88; transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(1.15); }
+    82% { opacity: .7; transform: translate(calc(-50% + var(--dx) * 1.35), calc(-50% + var(--dy) * 1.35)) scale(1.4); }
+    100% { opacity: 0; transform: translate(calc(-50% + var(--dx) * 1.6), calc(-50% + var(--dy) * 1.6)) scale(1.55); }
+  }
+</style>
+</head>
+<body>
+  <div class="stage">
+    <div class="field">
+      <div class="board">
+        <div class="cmdr">YOU</div>
+        <div class="zones">
+          <div class="zone filled" id="slot"></div>
+          <div class="zone"></div>
+          <div class="zone"></div>
+          <div class="zone"></div>
+        </div>
+        <div class="cmdr">FOE</div>
+      </div>
+    </div>
+    <div class="cine" id="cine">
+      <div class="veil"></div>
+      <div class="rays"></div>
+      <div class="stars" id="stars"></div>
+      <svg class="astro" viewBox="0 0 800 500" aria-hidden="true">
+        <g class="spin">
+          <circle cx="400" cy="230" r="168"></circle>
+          <circle class="ring2" cx="400" cy="230" r="208"></circle>
+          <circle cx="400" cy="230" r="118"></circle>
+          <line x1="232" y1="230" x2="568" y2="230"></line>
+          <line x1="400" y1="62" x2="400" y2="398"></line>
+          <polyline points="250,150 318,118 372,168 430,96 508,142 548,210"></polyline>
+          <polyline points="268,318 334,286 392,332 470,292 536,340"></polyline>
+          <circle class="starpt" cx="250" cy="150" r="3.2"></circle>
+          <circle class="starpt" cx="318" cy="118" r="2.4"></circle>
+          <circle class="starpt" cx="372" cy="168" r="3.6"></circle>
+          <circle class="starpt" cx="430" cy="96" r="2.6"></circle>
+          <circle class="starpt" cx="508" cy="142" r="3"></circle>
+          <circle class="starpt" cx="548" cy="210" r="2.2"></circle>
+          <circle class="starpt" cx="268" cy="318" r="2.8"></circle>
+          <circle class="starpt" cx="334" cy="286" r="2.2"></circle>
+          <circle class="starpt" cx="392" cy="332" r="3.4"></circle>
+          <circle class="starpt" cx="470" cy="292" r="2.5"></circle>
+          <circle class="starpt" cx="536" cy="340" r="3"></circle>
+        </g>
+      </svg>
+      <div class="mist">
+        <span class="core" style="--dx:0px;--dy:0px"></span>
+        <span style="width:340px;height:220px;--dx:-280px;--dy:-90px"></span>
+        <span style="width:360px;height:230px;--dx:290px;--dy:-80px"></span>
+        <span style="width:320px;height:210px;--dx:-250px;--dy:120px"></span>
+        <span style="width:340px;height:220px;--dx:260px;--dy:130px"></span>
+        <span style="width:300px;height:200px;--dx:-50px;--dy:-190px"></span>
+        <span style="width:310px;height:190px;--dx:40px;--dy:200px"></span>
+        <span style="width:280px;height:180px;--dx:-340px;--dy:16px"></span>
+        <span style="width:290px;height:190px;--dx:350px;--dy:20px"></span>
+      </div>
+      <div class="burst"></div>
+      <div class="portrait">
+        <img class="from" id="from" alt="">
+        <img class="next" id="to" alt="">
+        <div class="flash"></div>
+      </div>
+      <div class="caption">
+        <div class="stage-name" id="stageName"></div>
+        <div class="who" id="who"></div>
+      </div>
+    </div>
+    <div class="controls">
+      <div class="rowbtns">
+        <button type="button" data-hero="jaden">Jaden</button>
+        <button type="button" data-hero="sonya">Sonya</button>
+        <button type="button" data-hero="reno">Reno</button>
+      </div>
+      <div class="rowbtns">
+        <button type="button" id="elite">Rookie to Elite</button>
+        <button type="button" id="hero">Elite to Hero</button>
+      </div>
+    </div>
+  </div>
+<script>
+  const LINES = {
+    jaden: {
+      ids: ['pal1', 'pal2', 'pal3'],
+      elite: 'Jaden - The Holy Knight',
+      hero: 'Jaden - The Exalted Paladin'
+    },
+    sonya: {
+      ids: ['mag1', 'mag2', 'mag3'],
+      elite: 'Sonya - The Wandering Mage',
+      hero: 'Sonya - The All Knowing Archon'
+    },
+    reno: {
+      ids: ['shi1', 'shi2', 'shi3'],
+      elite: 'Reno - The Shadow',
+      hero: 'Reno - The Unseen Shinobi'
+    }
+  };
+  const cine = document.getElementById('cine');
+  const slot = document.getElementById('slot');
+  const starBox = document.getElementById('stars');
+  const STAR_POS = [
+    [8,14,2,0],[18,28,1,1],[27,9,2,0],[36,22,1,0],[44,7,2,1],[53,18,1,0],
+    [62,11,2,0],[71,26,1,1],[82,8,2,0],[91,20,1,0],[12,46,1,0],[22,58,2,1],
+    [33,41,1,0],[41,63,2,0],[57,49,1,1],[66,61,2,0],[76,44,1,0],[88,55,2,1],
+    [6,74,1,0],[16,86,2,0],[29,78,1,1],[39,90,2,0],[49,72,1,0],[60,84,2,1],
+    [70,76,1,0],[81,88,2,0],[93,70,1,1],[48,34,2,0]
+  ];
+  starBox.innerHTML = STAR_POS.map(function (p) {
+    return '<i class="' + (p[3] ? 'gold' : '') + '" style="left:' + p[0] + '%;top:' + p[1] + '%;width:' + (p[2] + 2) + 'px;height:' + (p[2] + 2) + 'px"></i>';
+  }).join('');
+  let timer = 0;
+  let hero = 'jaden';
+  function markHero() {
+    document.querySelectorAll('[data-hero]').forEach(function (btn) {
+      btn.classList.toggle('on', btn.dataset.hero === hero);
+    });
+  }
+  function play(kind, freezeAt) {
+    const elite = kind === 'elite';
+    const line = LINES[hero];
+    document.getElementById('from').src = 'art/' + line.ids[elite ? 0 : 1] + '.jpg';
+    document.getElementById('to').src = 'art/' + line.ids[elite ? 1 : 2] + '.jpg';
+    document.getElementById('stageName').textContent = elite ? 'ELITE' : 'HERO';
+    document.getElementById('who').textContent = elite ? line.elite : line.hero;
+    slot.style.backgroundImage = 'url(art/' + line.ids[elite ? 0 : 1] + '.jpg)';
+    cine.className = 'cine on ' + hero + ' ' + kind;
+    void cine.offsetWidth;
+    cine.classList.add('play');
+    clearTimeout(timer);
+    if (freezeAt != null) {
+      cine.querySelectorAll('*').forEach(function (el) { el.style.animationDelay = (-freezeAt) + 's'; el.style.animationPlayState = 'paused'; });
+      return;
+    }
+    timer = setTimeout(function () {
+      cine.className = 'cine';
+      slot.style.backgroundImage = 'url(art/' + line.ids[elite ? 1 : 2] + '.jpg)';
+    }, 3000);
+  }
+  document.querySelectorAll('[data-hero]').forEach(function (btn) {
+    btn.onclick = function () { hero = btn.dataset.hero; markHero(); play('elite'); };
+  });
+  document.getElementById('elite').onclick = function () { play('elite'); };
+  document.getElementById('hero').onclick = function () { play('hero'); };
+  const q = new URLSearchParams(location.search);
+  if (LINES[q.get('hero')]) hero = q.get('hero');
+  markHero();
+  play(q.get('kind') === 'hero' ? 'hero' : 'elite', q.has('t') ? +q.get('t') : null);
+</script>
+</body>
+</html>
