@@ -82,11 +82,11 @@ function drawHint(n, bonus) {
   return function (g, s) { return { score: (g.sides[s].hand.length <= 4 ? 2.5 : 0.5) + (bonus || 0) }; };
 }
 
-AI.hint.pal_bless = healDrawHint(4, 1);
+AI.hint.pal_bless = healDrawHint(3, 1);
 AI.hint.b2_bloom = healDrawHint(6, 1);
 AI.hint.pal_ward = wardHint(1);
 AI.hint.shi_vanish = wardHint(0);
-AI.hint.pal_rally = function (g, s) { var r = rallyHint(null, 1.5)(g, s); return { score: r.score + (missingLife(g, s) >= 3 ? 0.5 : 0) }; };
+AI.hint.pal_rally = function (g, s) { var r = rallyHint(null, 1.5)(g, s); return { score: r.score + (missingLife(g, s) >= 2 ? 0.5 : 0) }; };
 AI.hint.shi_ambush = rallyHint(function (c) { return hasKw(c, 'evasive'); }, 2);
 AI.hint.mag_arcane = burnHint(6);
 AI.hint.shi_flurry = burnHint(7);

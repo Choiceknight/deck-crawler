@@ -151,37 +151,37 @@ function strongestChamp(g, s) {
 
 /* ===== Paladin: Jaden. Guard, healing and immunity. Outlast the enemy and punish with holy steel. ===== */
 lineCard('pal1', 'paladin', 'rookie', { name: 'Jaden - The Adventurer', cost: 2, power: 3, icon: '🎒', keywords: ['guard'],
-  text: 'On play: heal your commander 2.', onPlay: function (g, s) { heal(g, s, 2); } });
+  text: 'On play: heal your commander 1.', onPlay: function (g, s) { heal(g, s, 1); } });
 lineCard('pal2', 'paladin', 'elite',  { name: 'Jaden - The Holy Knight', cost: 4, power: 5, icon: '🛡️', keywords: ['guard'],
-  text: 'On play or evolve: heal your commander 4.', onPlay: function (g, s) { heal(g, s, 4); } });
+  text: 'On play or evolve: heal your commander 3.', onPlay: function (g, s) { heal(g, s, 3); } });
 lineCard('pal3', 'paladin', 'hero',   { name: 'Jaden - The Exalted Paladin', cost: 6, power: 8, icon: '☀️', keywords: ['guard'],
-  text: 'On play or evolve: your commander is immune to damage until your next turn and heals 5.',
-  onPlay: function (g, s) { setWard(g, s); heal(g, s, 5); } });
+  text: 'On play or evolve: your commander is immune to damage until your next turn and heals 4.',
+  onPlay: function (g, s) { setWard(g, s); heal(g, s, 4); } });
 themeCard('pal_squire', 'paladin', 'champion', { name: 'Temple Squire', cost: 2, power: 2, icon: '🕊️', keywords: ['guard'],
-  text: 'On play: heal your commander 2.', onPlay: function (g, s) { heal(g, s, 2); } });
+  text: 'On play: heal your commander 1.', onPlay: function (g, s) { heal(g, s, 1); } });
 themeCard('pal_cleric', 'paladin', 'champion', { name: 'Lightbringer Cleric', cost: 3, power: 3, icon: '🧑‍⚕️',
-  text: 'When destroyed: heal your commander 6.', onDestroy: function (g, s) { heal(g, s, 6); } });
+  text: 'When destroyed: heal your commander 4.', onDestroy: function (g, s) { heal(g, s, 4); } });
 themeCard('pal_templar', 'paladin', 'champion', { name: 'Sunlit Templar', cost: 4, power: 5, icon: '⚜️', keywords: ['guard'],
-  text: 'On attack: heal your commander 3.', onAttack: function (g, s) { heal(g, s, 3); } });
+  text: 'On attack: heal your commander 2.', onAttack: function (g, s) { heal(g, s, 2); } });
 themeCard('pal_bless', 'paladin', 'spell', { name: 'Blessing of Light', cost: 2, icon: '🌟',
-  text: 'Heal your commander 4. Draw 1 card.', play: function (g, s) { heal(g, s, 4); draw(g, s, 1); } });
+  text: 'Heal your commander 3. Draw 1 card.', play: function (g, s) { heal(g, s, 3); draw(g, s, 1); } });
 themeCard('pal_ward', 'paladin', 'spell', { name: 'Divine Protection', cost: 2, icon: '🔱',
   text: 'Your commander is immune to damage until your next turn. Draw 1 card.', play: function (g, s) { setWard(g, s); draw(g, s, 1); } });
 themeCard('pal_judge', 'paladin', 'spell', { name: 'Righteous Judgment', cost: 3, icon: '⚖️', target: 'enemyChamp', aiKind: 'removal',
   valid: function (g, s, c) { return power(c) <= 5; }, text: 'Destroy an enemy champion with Power 5 or less.',
   play: function (g, s, x) { destroyChamp(g, x.target.s, x.target.i); } });
 themeCard('pal_rally', 'paladin', 'spell', { name: 'Rally the Faithful', cost: 2, icon: '📣',
-  text: 'Your champions get +2 Power this turn. Heal your commander 3.',
-  play: function (g, s) { champs(g, s).forEach(function (x) { x.c.buff += 2; ev(g, 'buff', s, x.i, 2); }); heal(g, s, 3); } });
+  text: 'Your champions get +2 Power this turn. Heal your commander 2.',
+  play: function (g, s) { champs(g, s).forEach(function (x) { x.c.buff += 2; ev(g, 'buff', s, x.i, 2); }); heal(g, s, 2); } });
 themeCard('pal_blade', 'paladin', 'equipment', { name: 'Holy Longsword', cost: 2, power: 2, icon: '⚔️', target: 'ownChamp',
-  text: '+2 Power. On attack: heal your commander 2.', onAttack: function (g, s) { heal(g, s, 2); } });
+  text: '+2 Power. On attack: heal your commander 1.', onAttack: function (g, s) { heal(g, s, 1); } });
 themeCard('pal_aegis', 'paladin', 'equipment', { name: 'Aegis of Dawn', cost: 2, power: 1, icon: '🔰', target: 'ownChamp', keywords: ['guard'],
-  text: '+1 Power. Guard. When the champion is destroyed: heal your commander 5.', onDestroy: function (g, s) { heal(g, s, 5); } });
+  text: '+1 Power. Guard. When the champion is destroyed: heal your commander 3.', onDestroy: function (g, s) { heal(g, s, 3); } });
 
 /* ===== Mage: Sonya. Burn, cards and memory. Spells win the game; champions buy time. ===== */
-lineCard('mag1', 'mage', 'rookie', { name: 'Sonya - The Mage in Training', cost: 2, power: 2, icon: '📘',
+lineCard('mag1', 'mage', 'rookie', { name: 'Sonya - The Mage in Training', cost: 2, power: 3, icon: '📘',
   text: 'On play: draw 1 card.', onPlay: function (g, s) { draw(g, s, 1); } });
-lineCard('mag2', 'mage', 'elite',  { name: 'Sonya - The Wandering Mage', cost: 4, power: 4, icon: '🧙‍♀️',
+lineCard('mag2', 'mage', 'elite',  { name: 'Sonya - The Wandering Mage', cost: 4, power: 5, icon: '🧙‍♀️',
   text: 'On play or evolve: draw 1 card. On attack: draw 1 card.',
   onPlay: function (g, s) { draw(g, s, 1); }, onAttack: function (g, s) { draw(g, s, 1); } });
 lineCard('mag3', 'mage', 'hero',   { name: 'Sonya - The All Knowing Archon', cost: 6, power: 7, icon: '🌌',
@@ -189,7 +189,7 @@ lineCard('mag3', 'mage', 'hero',   { name: 'Sonya - The All Knowing Archon', cos
   onPlay: function (g, s) { draw(g, s, 2); gainMemory(g, s, 2); dealCommander(g, opp(s), 6); } });
 themeCard('mag_imp', 'mage', 'champion', { name: 'Spark Imp', cost: 2, power: 3, icon: '👿',
   text: 'On play: deal 4 damage to the enemy commander.', onPlay: function (g, s) { dealCommander(g, opp(s), 4); } });
-themeCard('mag_familiar', 'mage', 'champion', { name: 'Arcane Familiar', cost: 1, power: 1, icon: '🐈‍⬛', keywords: ['evasive'],
+themeCard('mag_familiar', 'mage', 'champion', { name: 'Arcane Familiar', cost: 1, power: 2, icon: '🐈‍⬛', keywords: ['evasive'],
   text: 'On play: draw 1 card.', onPlay: function (g, s) { draw(g, s, 1); } });
 themeCard('mag_golem', 'mage', 'champion', { name: 'Rune Golem', cost: 4, power: 6, icon: '🪨', keywords: ['guard'],
   text: 'On play: draw 1 card.', onPlay: function (g, s) { draw(g, s, 1); } });
@@ -218,17 +218,17 @@ lineCard('shi2', 'shinobi', 'elite',  { name: 'Reno - The Shadow', cost: 4, powe
 lineCard('shi3', 'shinobi', 'hero',   { name: 'Reno - The Unseen Shinobi', cost: 6, power: 7, icon: '🌫️', keywords: ['evasive'],
   text: 'When it damages the commander: draw 1 card and deal 4 more damage.',
   onHitCommander: function (g, s) { draw(g, s, 1); dealCommander(g, opp(s), 4); } });
-themeCard('shi_scout', 'shinobi', 'champion', { name: 'Shadow Scout', cost: 1, power: 1, icon: '👤', keywords: ['evasive'],
+themeCard('shi_scout', 'shinobi', 'champion', { name: 'Shadow Scout', cost: 1, power: 2, icon: '👤', keywords: ['evasive'],
   text: 'On play: draw 1 card.', onPlay: function (g, s) { draw(g, s, 1); } });
 themeCard('shi_kunoichi', 'shinobi', 'champion', { name: 'Kunoichi', cost: 3, power: 4, icon: '🧝‍♀️', keywords: ['evasive'],
   text: 'When it damages the commander: gain 1 memory.', onHitCommander: function (g, s) { gainMemory(g, s, 1); } });
-themeCard('shi_smoke', 'shinobi', 'champion', { name: 'Smoke Bomber', cost: 3, power: 3, icon: '💨', keywords: ['evasive'],
+themeCard('shi_smoke', 'shinobi', 'champion', { name: 'Smoke Bomber', cost: 3, power: 4, icon: '💨', keywords: ['evasive'],
   text: 'On play: suspend the strongest enemy champion.',
   onPlay: function (g, s) { var t = strongestChamp(g, opp(s)); if (t) suspendChamp(g, opp(s), t.i); } });
 themeCard('shi_master', 'shinobi', 'champion', { name: 'Blade Master', cost: 4, power: 6, icon: '🗡️',
   text: 'On attack: deal 5 damage to the enemy commander.', onAttack: function (g, s) { dealCommander(g, opp(s), 5); } });
 themeCard('shi_silent', 'shinobi', 'spell', { name: 'Silent Strike', cost: 1, icon: '🔪', target: 'enemyChamp', aiKind: 'removal',
-  valid: function (g, s, c) { return c.suspended; }, text: 'Destroy a suspended enemy champion.',
+  valid: function (g, s, c) { return c.suspended || power(c) <= 3; }, text: 'Destroy a suspended enemy champion, or an enemy champion with Power 3 or less.',
   play: function (g, s, x) { destroyChamp(g, x.target.s, x.target.i); } });
 themeCard('shi_flurry', 'shinobi', 'spell', { name: 'Shuriken Flurry', cost: 2, icon: '⭐',
   text: 'Deal 7 damage to the enemy commander.', play: function (g, s) { dealCommander(g, opp(s), 7); } });
@@ -255,15 +255,15 @@ var LINES = {
   paladin: { name: 'Paladin', icon: '🛡️', stages: ['pal1', 'pal2', 'pal3'],
     blurb: 'Hold the line. Guard champions, healing and immunity: outlast the enemy, then punish them.',
     deck: { pal_squire: 2, pal_cleric: 1, pal_templar: 1, pal_bless: 1, pal_ward: 1, pal_judge: 1, pal_rally: 1, pal_blade: 1, pal_aegis: 1,
-            knight: 1, captain: 1, shield: 1, torch: 1, study: 1, heal: 1, bolt: 1 } },
+            knight: 1, captain: 1, shield: 1, torch: 1, study: 1, heal: 1, barrier: 1 } },
   mage: { name: 'Mage', icon: '🔮', stages: ['mag1', 'mag2', 'mag3'],
     blurb: 'Spells win games. Burn the enemy commander, draw cards, bend the memory gauge and freeze their champions.',
     deck: { mag_imp: 2, mag_familiar: 1, mag_golem: 1, mag_arcane: 2, mag_fire: 1, mag_frost: 1, mag_insight: 1, mag_time: 1, mag_staff: 1, mag_orb: 1,
-            shield: 1, knight: 1, medic: 1, heal: 1, torch: 1 } },
+            shield: 1, knight: 1, medic: 1, bolt: 1, torch: 1 } },
   shinobi: { name: 'Shinobi', icon: '🥷', stages: ['shi1', 'shi2', 'shi3'],
     blurb: 'Strike from the shadows. Evasive attackers slip past Guards; assassinate, ambush and burst the commander down.',
     deck: { shi_scout: 2, shi_kunoichi: 1, shi_smoke: 1, shi_master: 1, shi_silent: 1, shi_vanish: 1, shi_flurry: 1, shi_ambush: 1, shi_katana: 1, shi_kunai: 1,
-            knight: 1, shield: 1, heal: 1, study: 1, bolt: 1, torch: 1 } },
+            knight: 1, shield: 1, heal: 1, study: 1, shackle: 1, torch: 1 } },
 };
 
 // Wire up evolution: each Elite/Hero evolves from the previous stage of its line.

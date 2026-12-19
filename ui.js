@@ -61,13 +61,13 @@ const COACH = [
   { title: 'The field', text: 'Each side has 4 champion and ally zones, a deck and a void. Played cards that leave the field go to the void. When the deck runs out, the void is shuffled back into the deck.' },
   { title: 'Memory', text: 'The gauge in the middle is memory. A battle starts at 0. Playing a card spends its cost and slides the marker toward your opponent. If the marker crosses 0, your turn ends and the opponent starts with the overflow.' },
   { title: 'Passing', text: 'You can pass instead of playing. The opponent then starts their turn with 3 memory. Press E, or click Pass, whenever you are done.' },
-  { title: 'Play a champion', text: 'Click a champion in your hand, then click it again to summon it into an empty zone. A card that costs more than your memory can still be played: the extra cost is handed to the opponent and your turn ends.', wait: 'summon' },
+  { title: 'Play a champion', text: 'Drag a champion or ally onto any of your four zones, or click it and then click it again to summon it. A card that costs more than your memory can still be played: the extra cost is handed to the opponent and your turn ends.', wait: 'summon' },
   { title: 'Summoning sickness', text: 'A champion you just summoned shows a sprout. It cannot attack until your next turn.' },
-  { title: 'Your hand', text: 'Champions fight. Spells have an instant effect and then go to the void. Equipment attaches under one of your champions and stays there, sticking out of the side.' },
+  { title: 'Your hand', text: 'Champions fight. Spells have an instant effect and then go to the void. Drag a spell onto the field to play it, or click it twice. Equipment attaches under one of your champions and stays there, sticking out of the side.' },
   { title: 'Attack', text: 'When a champion is ready, click it, then click Attack, then click the enemy commander or a suspended enemy champion. An attack arrow shows the strike.', wait: 'attack' },
   { title: 'Guard and blocking', text: 'A Guard champion can block an attack aimed at its commander, but only while it is untapped. If a blocker is offered, you choose whether to block or take the hit.' },
   { title: 'Suspend', text: 'After a champion attacks, or after it blocks, it is suspended: rotated and unable to block. It untaps at the start of its owner\'s next turn.' },
-  { title: 'Equipment', text: 'Select an equipment card, then click one of your champions. It adds power and sometimes an extra effect. A champion can hold 2 pieces of equipment.' },
+  { title: 'Equipment', text: 'Drag an equipment card onto one of your champions or allies, or select it and click that champion. It adds power and sometimes an extra effect. A champion can hold 2 pieces of equipment.' },
   { title: 'Evolve', text: 'Your line starts as a Rookie, an Elite and a Hero. If the matching champion is on your field, play the next stage onto it. Evolving costs less than playing the card normally, keeps its equipment, and draws a card.' },
   { title: 'Card icons', demo: 'icons', text: 'Icons sit on the type line.' },
   { title: 'Reading cards', text: 'Hover a card to preview it on the right. Right-click any card, or left-click a champion on the field, to open the zoom window. The zoom window shows attached equipment and earlier evolution stages.', wait: 'inspect' },
@@ -171,9 +171,9 @@ function turnBanner(mine) {
   const el = document.createElement('div');
   el.className = 'turnbanner ' + (mine ? 'mine' : 'foe');
   el.innerHTML = '<span>' + name + '</span>';
-  el.style.setProperty('--dur', (1.15 * SPEED * PACE) + 's');
+  el.style.setProperty('--dur', (2.15 * SPEED * PACE) + 's');
   document.body.appendChild(el);
-  setTimeout(() => el.remove(), 1200 * SPEED * PACE);
+  setTimeout(() => el.remove(), 2200 * SPEED * PACE);
 }
 
 const uiG = () => G.g;
@@ -274,15 +274,112 @@ function clickHand(i) {
   render();
 }
 
+const EVO_STARS = [
+  [8,14,2,0],[18,28,1,1],[27,9,2,0],[36,22,1,0],[44,7,2,1],[53,18,1,0],
+  [62,11,2,0],[71,26,1,1],[82,8,2,0],[91,20,1,0],[12,46,1,0],[22,58,2,1],
+  [33,41,1,0],[41,63,2,0],[57,49,1,1],[66,61,2,0],[76,44,1,0],[88,55,2,1],
+  [6,74,1,0],[16,86,2,0],[29,78,1,1],[39,90,2,0],[49,72,1,0],[60,84,2,1],
+  [70,76,1,0],[81,88,2,0],[93,70,1,1],[48,34,2,0]
+];
+
+function evolveTheme(d) {
+  if (d.line === 'mage') return 'sonya';
+  if (d.line === 'shinobi') return 'reno';
+  return 'jaden';
+}
+
+function evolveCineHTML(fromId, toId) {
+  const stars = EVO_STARS.map(p => '<i class="' + (p[3] ? 'gold' : '') + '" style="left:' + p[0] + '%;top:' + p[1] + '%;width:' + (p[2] + 2) + 'px;height:' + (p[2] + 2) + 'px"></i>').join('');
+  return '<div class="veil"></div><div class="rays"></div><div class="stars">' + stars + '</div>' +
+    '<svg class="astro" viewBox="0 0 800 500" aria-hidden="true"><g class="spin">' +
+    '<circle cx="400" cy="230" r="168"></circle><circle class="ring2" cx="400" cy="230" r="208"></circle><circle cx="400" cy="230" r="118"></circle>' +
+    '<line x1="232" y1="230" x2="568" y2="230"></line><line x1="400" y1="62" x2="400" y2="398"></line>' +
+    '<polyline points="250,150 318,118 372,168 430,96 508,142 548,210"></polyline>' +
+    '<polyline points="268,318 334,286 392,332 470,292 536,340"></polyline>' +
+    '<circle class="starpt" cx="250" cy="150" r="3.2"></circle><circle class="starpt" cx="318" cy="118" r="2.4"></circle>' +
+    '<circle class="starpt" cx="372" cy="168" r="3.6"></circle><circle class="starpt" cx="430" cy="96" r="2.6"></circle>' +
+    '<circle class="starpt" cx="508" cy="142" r="3"></circle><circle class="starpt" cx="548" cy="210" r="2.2"></circle>' +
+    '<circle class="starpt" cx="268" cy="318" r="2.8"></circle><circle class="starpt" cx="334" cy="286" r="2.2"></circle>' +
+    '<circle class="starpt" cx="392" cy="332" r="3.4"></circle><circle class="starpt" cx="470" cy="292" r="2.5"></circle>' +
+    '<circle class="starpt" cx="536" cy="340" r="3"></circle></g></svg>' +
+    '<div class="mist">' +
+    '<span class="core" style="--dx:0px;--dy:0px"></span>' +
+    '<span style="width:340px;height:220px;--dx:-280px;--dy:-90px"></span>' +
+    '<span style="width:360px;height:230px;--dx:290px;--dy:-80px"></span>' +
+    '<span style="width:320px;height:210px;--dx:-250px;--dy:120px"></span>' +
+    '<span style="width:340px;height:220px;--dx:260px;--dy:130px"></span>' +
+    '<span style="width:300px;height:200px;--dx:-50px;--dy:-190px"></span>' +
+    '<span style="width:310px;height:190px;--dx:40px;--dy:200px"></span>' +
+    '<span style="width:280px;height:180px;--dx:-340px;--dy:16px"></span>' +
+    '<span style="width:290px;height:190px;--dx:350px;--dy:20px"></span></div>' +
+    '<div class="burst"></div>' +
+    '<div class="portrait"><img class="from" src="art/' + fromId + '.jpg" alt=""><img class="next" src="art/' + toId + '.jpg" alt=""><div class="flash"></div></div>' +
+    '<div class="caption"><div class="stage-name">' + (CARDS[toId].stage === 'hero' ? 'HERO' : 'ELITE') + '</div><div class="who">' + CARDS[toId].name + '</div></div>';
+}
+
+function evolveCineBox() {
+  const board = $app.querySelector('.board');
+  if (!board) return null;
+  const br = board.getBoundingClientRect();
+  const hand = $app.querySelector('.handwrap');
+  const foeField = $app.querySelector('.row.foe .field');
+  const myField = $app.querySelector('.row.mine .field');
+  const top = br.top + 8;
+  const bottom = (hand ? hand.getBoundingClientRect().top : br.bottom) - 8;
+  const left = br.left + 8;
+  const right = br.right - 8;
+  let cx = (left + right) / 2;
+  let cy = (top + bottom) / 2;
+  if (foeField && myField) {
+    const fr = foeField.getBoundingClientRect();
+    const mr = myField.getBoundingClientRect();
+    cx = (fr.left + fr.right + mr.left + mr.right) / 4;
+    cy = (fr.top + mr.bottom) / 2;
+  }
+  const w = Math.min(920, Math.max(360, right - left));
+  const h = Math.min(540, Math.max(260, bottom - top));
+  let x = cx - w / 2;
+  let y = cy - h / 2;
+  if (x < left) x = left;
+  if (y < top) y = top;
+  if (x + w > right) x = right - w;
+  if (y + h > bottom) y = bottom - h;
+  return { left: x, top: y, width: w, height: h };
+}
+
+async function playEvolveCinematic(fromId, toId) {
+  const to = CARDS[toId];
+  if (!to || !to.lineCard) return;
+  const box = evolveCineBox();
+  if (!box) return;
+  const old = document.querySelector('.evocine');
+  if (old) old.remove();
+  const el = document.createElement('div');
+  const kind = to.stage === 'hero' ? 'hero' : 'elite';
+  el.className = 'evocine play ' + evolveTheme(to) + ' ' + kind;
+  el.style.setProperty('--cine-dur', (3 * SPEED * PACE) + 's');
+  el.innerHTML = evolveCineHTML(fromId, toId);
+  el.style.left = box.left + 'px';
+  el.style.top = box.top + 'px';
+  el.style.width = box.width + 'px';
+  el.style.height = box.height + 'px';
+  document.body.appendChild(el);
+  await sleep(3000);
+  if (el.parentNode) el.remove();
+}
+
 // Evolve: play a card from hand onto one of your champions for its (cheaper) evolve cost.
 async function doEvolve(hi, slot) {
   const g = G.g;
   const d = CARDS[g.sides[0].hand[hi].id];
+  const fromId = g.sides[0].field[slot] && g.sides[0].field[slot].card.id;
   G.ui.last = { id: d.id, equips: [], who: 'You' };
   clearSel();
   await animatePlay(0, hi, null, slot);
+  G.ui.busy = true;
+  if (d.lineCard && fromId) await playEvolveCinematic(fromId, d.id);
   const r = evolveCard(g, 0, hi, slot);
-  if (!r.ok) { showToast(r.reason); return; }
+  if (!r.ok) { G.ui.busy = false; showToast(r.reason); return; }
   coachAdvance('evolve');
   await afterPlayerAction();
 }
@@ -290,6 +387,10 @@ async function doEvolve(hi, slot) {
 async function doPlay(i, target) {
   const g = G.g;
   const d = CARDS[g.sides[0].hand[i].id];
+  if (d.type === 'champion' && target && (target.s !== 0 || g.sides[0].field[target.i])) {
+    showToast('That zone is not empty');
+    return;
+  }
   G.ui.last = { id: d.id, equips: [], who: 'You' };
   clearSel();
   await animatePlay(0, i, target, null);
@@ -310,7 +411,7 @@ function clickSlot(side, idx) {
     if (ui.sel !== null) {
       const d = CARDS[g.sides[0].hand[ui.sel].id];
       if (side === 0 && evolveTargets(g, 0, ui.sel).includes(idx)) { doEvolve(ui.sel, idx); return; }
-      if (d.type === 'champion' && side === 0 && !c) { doPlay(ui.sel, null); return; }
+      if (d.type === 'champion' && side === 0 && !c) { doPlay(ui.sel, { s: 0, i: idx }); return; }
       const ts = targetsFor(g, 0, d);
       if (ts && ts.some(t => t.s === side && t.i === idx)) { doPlay(ui.sel, { s: side, i: idx }); return; }
     } else if (ui.atk !== null && side === 1 && c && c.suspended) {
@@ -440,11 +541,206 @@ async function animatePlay(s, hi, target, evoSlot) {
   if (s === 0) { from = $app.querySelector(`[data-act="hand"][data-i="${hi}"]`); if (from) from.style.visibility = 'hidden'; }
   else from = $app.querySelector('.cmdr[data-s="1"]');
   if (evoSlot != null) { to = fieldEl(s, evoSlot); mode = 'evolve'; }
-  else if (d.type === 'champion') { to = $app.querySelector(`.cell[data-s="${s}"][data-i="${g.sides[s].field.indexOf(null)}"]`); mode = 'champ'; }
+  else if (d.type === 'champion') {
+    const slot = (target && target.s === s && g.sides[s].field[target.i] == null) ? target.i : g.sides[s].field.indexOf(null);
+    to = $app.querySelector(`.cell[data-s="${s}"][data-i="${slot}"]`);
+    mode = 'champ';
+  }
   else if (d.type === 'equipment') { to = fieldEl(target.s, target.i); mode = 'equip'; }
   else { to = $app.querySelector('.gauge'); mode = 'spell'; }
   await flyCard(inst.id, from, to, mode, s === 1);
   if (s === 0) G.ui.busy = false;
+}
+
+// Move the blocking card out of its zone and park it in front of its commander.
+// Returns the moving card so the attack arrow can land on it.
+async function animateBlock(side, idx, commanderEl) {
+  const cell = $app.querySelector('.cell[data-s="' + side + '"][data-i="' + idx + '"]');
+  const stack = cell && cell.querySelector('.stack');
+  if (!stack || !commanderEl) return null;
+  const from = stack.getBoundingClientRect();
+  const cmd = commanderEl.getBoundingClientRect();
+  const clone = stack.cloneNode(true);
+  clone.classList.add('interceptcard');
+  clone.style.left = from.left + 'px';
+  clone.style.top = from.top + 'px';
+  clone.style.width = from.width + 'px';
+  clone.style.height = from.height + 'px';
+  document.body.appendChild(clone);
+  stack.style.visibility = 'hidden';
+  const tag = document.createElement('div');
+  tag.className = 'float blk';
+  tag.textContent = 'BLOCK';
+  clone.appendChild(tag);
+  // Enemy guards drop in front of their commander; yours rise in front of yours.
+  let left = cmd.left + cmd.width / 2 - from.width / 2;
+  let top = side === 1 ? cmd.bottom - from.height * 0.2 : cmd.top - from.height * 0.8;
+  left = Math.max(8, Math.min(left, window.innerWidth - from.width - 8));
+  top = Math.max(8, Math.min(top, window.innerHeight - from.height - 8));
+  await sleep(30);
+  clone.style.left = left + 'px';
+  clone.style.top = top + 'px';
+  clone.style.transform = 'scale(1.08)';
+  await sleep(520);
+  clone.blockStack = stack;
+  return clone;
+}
+
+function endIntercept(clone) {
+  if (!clone) return;
+  if (clone.blockShield && clone.blockShield.parentNode) clone.blockShield.remove();
+  if (clone.blockStack) clone.blockStack.style.visibility = '';
+  if (clone.parentNode) clone.remove();
+}
+
+function showBlockShield(blockerEl, attackerSide) {
+  if (!blockerEl) return null;
+  const r = blockerEl.getBoundingClientRect();
+  const shield = document.createElement('div');
+  shield.className = 'blockshield';
+  shield.innerHTML = '<svg viewBox="0 0 80 96" aria-hidden="true"><path d="M40 4 L72 16 V46 C72 68 58 84 40 92 C22 84 8 68 8 46 V16 Z" fill="rgba(176,214,255,.28)" stroke="rgba(220,238,255,.78)" stroke-width="3.2"/><path d="M40 16 L60 24 V46 C60 62 51 73 40 79 C29 73 20 62 20 46 V24 Z" fill="none" stroke="rgba(255,255,255,.42)" stroke-width="2"/></svg>';
+  const w = Math.max(78, Math.min(r.width, r.height) * 0.92);
+  const h = w * 1.18;
+  const cx = r.left + r.width / 2;
+  const cy = r.top + r.height / 2 + (attackerSide === 0 ? 16 : -16);
+  shield.style.width = w + 'px';
+  shield.style.height = h + 'px';
+  shield.style.left = (cx - w / 2) + 'px';
+  shield.style.top = (cy - h / 2) + 'px';
+  document.body.appendChild(shield);
+  blockerEl.blockShield = shield;
+  return shield;
+}
+
+function playHitFx(x, y, dx, dy) {
+  const fx = document.createElement('div');
+  const ang = Math.atan2(dy, dx) * 180 / Math.PI;
+  fx.className = 'hitfx';
+  fx.style.left = x + 'px';
+  fx.style.top = y + 'px';
+  fx.style.setProperty('--hit-ang', (ang + 90) + 'deg');
+  fx.innerHTML = '<i class="slash"></i><i class="slash alt"></i><i class="ring"></i><i class="spark a"></i><i class="spark b"></i><i class="spark c"></i>';
+  document.body.appendChild(fx);
+  setTimeout(() => { if (fx.parentNode) fx.remove(); }, Math.max(1, 560 * SPEED * PACE));
+}
+
+function cornerStrike(from, to) {
+  const ax = from.left + from.width / 2, ay = from.top + from.height / 2;
+  const tx = to.left + to.width / 2, ty = to.top + to.height / 2;
+  const dx = tx - ax, dy = ty - ay;
+  const dist = Math.hypot(dx, dy) || 1;
+  const ux = dx / dist, uy = dy / dist;
+  // Cock the card so a corner, not the face, is the point that reaches the target.
+  const rot = (dx >= 0 ? 32 : -32) * (dy < 0 ? 1 : -1);
+  const scale = 1.12;
+  const rad = rot * Math.PI / 180;
+  const cos = Math.cos(rad), sin = Math.sin(rad);
+  const corners = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(p => {
+    const x = p[0] * from.width / 2, y = p[1] * from.height / 2;
+    return { x: (x * cos - y * sin) * scale, y: (x * sin + y * cos) * scale };
+  });
+  let tip = corners[0], best = -Infinity;
+  corners.forEach(c => {
+    const along = c.x * ux + c.y * uy;
+    if (along > best) { best = along; tip = c; }
+  });
+  const tipX = tip.x, tipY = tip.y;
+  const reach = Math.min(to.width, to.height) * 0.38;
+  const contactX = tx - ux * reach;
+  const contactY = ty - uy * reach;
+  return {
+    dx: dx, dy: dy, ux: ux, uy: uy, rot: rot,
+    travelX: contactX - tipX - ax,
+    travelY: contactY - tipY - ay,
+    contactX: contactX, contactY: contactY
+  };
+}
+
+async function animateBlockSuspend(clone) {
+  if (!clone) return;
+  clone.style.transition = 'none';
+  const tag = document.createElement('div');
+  tag.className = 'float blk suspendtag';
+  tag.textContent = 'SUSPENDED';
+  clone.appendChild(tag);
+  const ring = document.createElement('div');
+  ring.className = 'suspendring';
+  clone.appendChild(ring);
+  const anim = clone.animate([
+    { transform: 'scale(1.08) rotate(0deg)', filter: 'brightness(1.45) drop-shadow(0 0 16px #9ad4ff)' },
+    { transform: 'scale(1.16) rotate(62deg)', filter: 'brightness(1.7) drop-shadow(0 0 22px #f2c14e)', offset: 0.55 },
+    { transform: 'scale(1.08) rotate(90deg)', filter: 'brightness(.72) saturate(.7) drop-shadow(0 0 14px rgba(120,190,255,.85))' }
+  ], { duration: Math.max(1, 560 * SPEED * PACE), easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'forwards' });
+  await anim.finished.catch(() => {});
+  clone.style.transform = 'scale(1.08) rotate(90deg)';
+  clone.style.filter = 'brightness(.72) saturate(.7) drop-shadow(0 0 14px rgba(120,190,255,.85))';
+  clone.classList.add('blocksusp');
+  await sleep(320);
+}
+
+const champStack = (side, idx) => {
+  const cell = $app.querySelector('.cell[data-s="' + side + '"][data-i="' + idx + '"]');
+  return cell ? cell.querySelector('.stack') : null;
+};
+
+function bumpTarget(el, dx, dy) {
+  if (!el || !el.animate) return Promise.resolve();
+  const dist = Math.hypot(dx, dy) || 1;
+  const nx = dx / dist, ny = dy / dist;
+  const held = el.classList.contains('blocksusp');
+  const base = el.classList.contains('interceptcard') ? (held ? ' scale(1.08) rotate(90deg)' : ' scale(1.08)') : '';
+  const rest = held ? 'brightness(.72) saturate(.7)' : 'brightness(1)';
+  el.classList.add('struck');
+  const anim = el.animate([
+    { transform: 'translate(0, 0)' + base, filter: rest },
+    { transform: 'translate(' + (nx * 16) + 'px, ' + (ny * 16) + 'px)' + base, filter: 'brightness(1.85)', offset: 0.32 },
+    { transform: 'translate(0, 0)' + base, filter: rest }
+  ], { duration: Math.max(1, 280 * SPEED * PACE), easing: 'ease-out' });
+  return anim.finished.catch(() => {}).then(() => {
+    el.classList.remove('struck');
+    if (held) el.style.transform = 'scale(1.08) rotate(90deg)';
+  });
+}
+
+// Hearthstone-style attack: the card winds up, lunges into the target, then returns to its zone.
+async function animateStrike(side, idx, hitEl) {
+  const stack = champStack(side, idx);
+  if (!stack || !hitEl) return;
+  const from = stack.getBoundingClientRect();
+  const wrap = document.createElement('div');
+  wrap.className = 'strikecard';
+  wrap.style.left = from.left + 'px';
+  wrap.style.top = from.top + 'px';
+  wrap.style.width = from.width + 'px';
+  wrap.style.height = from.height + 'px';
+  const clone = stack.cloneNode(true);
+  clone.classList.remove('acting', 'picked', 'ready', 'target');
+  wrap.appendChild(clone);
+  stack.style.visibility = 'hidden';
+  document.body.appendChild(wrap);
+
+  const to = hitEl.getBoundingClientRect();
+  const strike = cornerStrike(from, to);
+  const wind = 22;
+  const pace = SPEED * PACE;
+  const pose = (x, y, scale, rot) => 'translate(' + x + 'px, ' + y + 'px) rotate(' + rot + 'deg) scale(' + scale + ')';
+  const move = (x, y, scale, rot, ms, easing) => wrap.animate([
+    { transform: wrap.style.transform || pose(0, 0, 1, 0) },
+    { transform: pose(x, y, scale, rot) }
+  ], { duration: Math.max(1, ms * pace), easing: easing, fill: 'forwards' }).finished.catch(() => {});
+
+  try {
+    await move(-strike.ux * wind, -strike.uy * wind, 1.06, -strike.rot * 0.35, 150, 'ease-out');
+    wrap.style.transform = pose(-strike.ux * wind, -strike.uy * wind, 1.06, -strike.rot * 0.35);
+    await move(strike.travelX, strike.travelY, 1.12, strike.rot, 240, 'cubic-bezier(.15,.75,.2,1)');
+    wrap.style.transform = pose(strike.travelX, strike.travelY, 1.12, strike.rot);
+    playHitFx(strike.contactX, strike.contactY, strike.dx, strike.dy);
+    await bumpTarget(hitEl, strike.dx, strike.dy);
+    await move(0, 0, 1, 0, 260, 'ease-in');
+  } finally {
+    stack.style.visibility = '';
+    if (wrap.parentNode) wrap.remove();
+  }
 }
 
 async function doAttack(ci, target) {
@@ -453,8 +749,23 @@ async function doAttack(ci, target) {
   let blk = null;
   if (target.kind === 'commander') blk = AI.chooseBlock(g, 1, a);
   clearSel();
-  G.ui.busy = true; render();                                    // lock input while the arrow flies
-  await flyArrow(fieldEl(0, ci), targetEl(1, target), 'me');
+  G.ui.busy = true; render();                                    // lock input while the attacker lunges
+  let hitEl = targetEl(1, target);
+  let intercept = null;
+  if (blk != null && blk >= 0) {
+    intercept = await animateBlock(1, blk, targetEl(1, { kind: 'commander' }));
+    if (intercept) {
+      await animateBlockSuspend(intercept);
+      hitEl = showBlockShield(intercept, 0) || intercept;
+      await sleep(280);
+    }
+  }
+  await animateStrike(0, ci, hitEl);
+  if (intercept) {
+    intercept.classList.add('hit');
+    if (intercept.blockShield) intercept.blockShield.classList.add('struck');
+  }
+  endIntercept(intercept);
   G.ui.busy = false;
   const r = attack(g, 0, ci, target, blk);
   if (!r.ok) { showToast(r.reason); return; }
@@ -512,12 +823,27 @@ async function runEnemyTurn() {
       showPV(atk.card.id, atk.equips.map(e => e.id), power(atk));
       render();
       await sleep(1200);
-      await flyArrow(fieldEl(1, a.ci), targetEl(0, a.target), 'foe');
       let blk = null;
       if (a.target.kind === 'commander') {
         const cands = g.sides[0].ward ? [] : blockCandidates(g, 0, atk);
         if (cands.length) blk = await askBlock(atk, cands);
       }
+      let hitEl = targetEl(0, a.target);
+      let intercept = null;
+      if (blk != null && blk >= 0) {
+        intercept = await animateBlock(0, blk, targetEl(0, { kind: 'commander' }));
+        if (intercept) {
+          await animateBlockSuspend(intercept);
+          hitEl = showBlockShield(intercept, 1) || intercept;
+          await sleep(280);
+        }
+      }
+      await animateStrike(1, a.ci, hitEl);
+      if (intercept) {
+        intercept.classList.add('hit');
+        if (intercept.blockShield) intercept.blockShield.classList.add('struck');
+      }
+      endIntercept(intercept);
       attack(g, 1, a.ci, a.target, blk);
       ui.acting = null;
     }
@@ -604,7 +930,9 @@ function champHTML(c, side, idx, extraCls) {
   // Earlier stages of an evolved champion stay underneath too, sticking out of the LEFT side.
   const srcs = (c.sources || []).map((e, i) =>
     `<div class="srccard ${CARDS[e.id].stage || ''}" style="--n:${i + 1}" data-pv="${e.id}" title="${CARDS[e.id].name} (evolved from)"><span class="srcicon">${CARDS[e.id].icon}</span></div>`).join('');
-  return `<div class="cell" data-act="slot" data-s="${side}" data-i="${idx}" data-fx="s${side}-${idx}"
+  const attacking = G.ui && G.ui.atk !== null && isMyTurn();
+  const noatk = attacking && !(side === 1 && c.suspended) ? ' noatk' : '';
+  return `<div class="cell${noatk}" data-act="slot" data-s="${side}" data-i="${idx}" data-fx="s${side}-${idx}"
       data-pv="${c.card.id}|${c.equips.map(e => e.id).join(',')}|${p}">
     <div class="stack ${c.suspended ? 'susp' : ''} ${c.sick ? 'sick' : ''} ${acting ? 'acting' : ''} ${extraCls || ''}">
       ${srcs}${eqs}
@@ -711,9 +1039,19 @@ function fitCardNames(root) {
   (root || document).querySelectorAll('.c-name').forEach(el => {
     el.style.fontSize = '';
     let size = parseFloat(getComputedStyle(el).fontSize);
-    const min = Math.max(7, size * 0.52);
+    const field = !!el.closest('.sz-field');
+    const min = field ? 5.2 : Math.max(7, size * 0.52);
     while (el.scrollWidth > el.clientWidth + 0.5 && size > min) {
       size -= 0.4;
+      el.style.fontSize = size + 'px';
+    }
+  });
+  (root || document).querySelectorAll('.c-text').forEach(el => {
+    el.style.fontSize = '';
+    let size = parseFloat(getComputedStyle(el).fontSize);
+    const min = Math.max(7, size * 0.7);
+    while (el.scrollHeight > el.clientHeight + 1 && size > min) {
+      size -= 0.3;
       el.style.fontSize = size + 'px';
     }
   });
@@ -744,8 +1082,14 @@ function showChipPop(chip) {
   pop.style.top = top + 'px';
 }
 
+function syncAttackCursor() {
+  const on = !!(G && G.screen === 'combat' && G.ui && G.ui.atk !== null);
+  document.body.classList.toggle('atk-mode', on);
+}
+
 function render() {
   hideChipPop();
+  syncAttackCursor();
   if (!G) {
     let html = GLOSSARY ? screenGlossary() : PICKING ? screenPick() : screenTitle();
     if (MENU_INSPECT) html += inspectHTML(MENU_INSPECT);
@@ -778,6 +1122,8 @@ function render() {
   fitCardNames($app);
   $side.style.display = G.screen === 'combat' ? 'flex' : 'none';
   if (G.screen === 'combat') renderSide();
+  placeBattleInspect();
+  requestAnimationFrame(placeBattleInspect);
   const mw = $app.querySelector('.mapwrap');
   if (mw) mw.scrollLeft = 0;   // each act is its own left-to-right map
   flushFx();
@@ -976,9 +1322,10 @@ function screenCombat() {
       const d = CARDS[me.hand[sel].id];
       const t = targetsFor(g, 0, d);
       const evo = evolveTargets(g, 0, sel);
-      hint = t ? 'Choose a highlighted target (click the card again to cancel)'
+      hint = t ? (d.type === 'equipment' ? 'Drag it onto one of your champions or allies, or click a highlighted target (click the card again to cancel)' : 'Drag it onto a highlighted target, or click that target (click the card again to cancel)')
                : evo.length ? `Click a glowing champion to EVOLVE it for a cost of ${d.evolveCost} (draws 1), or click the card again to play it for a cost of ${d.cost}`
-               : d.type === 'champion' ? 'Click the card again (or an empty zone) to summon it' : 'Click the card again to play it';
+               : d.type === 'champion' ? 'Drag it onto any empty zone, click an empty zone, or click the card again to summon it'
+               : 'Drag it onto the field, or click the card again to play it';
     } else if (ui.atk !== null) hint = 'Choose a target: the enemy commander or a suspended enemy champion';
   } else if (g.turn === 1 && !g.over) hint = `${g.sides[1].name} is acting...`;
   const eHand = Array.from({ length: g.sides[1].hand.length }, () => '<div class="back"></div>').join('');
@@ -1120,6 +1467,33 @@ function showPV(id, equips, pw) {
   fitCardNames(document.getElementById('preview'));
 }
 
+// Keep the battle inspect box beside that side's deck and void, on any screen size.
+function placeBattleInspect() {
+  if (!G || G.screen !== 'combat' || !G.inspect) return;
+  const box = document.querySelector('.modal.inspect:not(.gloss) .ibody');
+  if (!box) return;
+  const side = G.inspect.side != null ? G.inspect.side : 0;
+  const deck = document.querySelector('[data-fx="deck' + side + '"] .zone');
+  const voidEl = document.querySelector('[data-act="void"][data-s="' + side + '"] .zone');
+  if (!deck || !voidEl) return;
+  const dr = deck.getBoundingClientRect();
+  const vr = voidEl.getBoundingClientRect();
+  const zoneLeft = Math.min(dr.left, vr.left);
+  const zoneRight = Math.max(dr.right, vr.right);
+  const zoneTop = Math.min(dr.top, vr.top);
+  const zoneBot = Math.max(dr.bottom, vr.bottom);
+  const w = box.offsetWidth, h = box.offsetHeight, gap = 12;
+  let left = zoneRight + gap;
+  if (left + w > window.innerWidth - 8) left = zoneLeft - gap - w;
+  if (left < 8) left = 8;
+  if (left + w > window.innerWidth - 8) left = Math.max(8, window.innerWidth - 8 - w);
+  let top = (zoneTop + zoneBot) / 2 - h / 2;
+  if (top < 8) top = 8;
+  if (top + h > window.innerHeight - 8) top = Math.max(8, window.innerHeight - 8 - h);
+  box.style.left = left + 'px';
+  box.style.top = top + 'px';
+}
+
 function inspectHTML(ins) {
   ins = ins || (G && G.inspect);
   if (!ins) return '';
@@ -1203,8 +1577,164 @@ document.addEventListener('mouseout', ev => {
   hideChipPop();
 });
 
+/* ---------------- Drag cards from hand onto the field ---------------- */
+let cardDrag = null;
+let suppressClick = false;
+
+function canDragHand(hi) {
+  if (!G || G.screen !== 'combat' || !isMyTurn() || G.ui.busy || G.modal || G.inspect) return false;
+  const inst = G.g.sides[0].hand[hi];
+  if (!inst) return false;
+  return canPlay(G.g, 0, hi).ok || evolveTargets(G.g, 0, hi).length > 0;
+}
+
+function clearDropMarks() {
+  $app.querySelectorAll('.cell.dropok, .cell.dropover').forEach(el => el.classList.remove('dropok', 'dropover'));
+  const board = $app.querySelector('.board');
+  if (board) board.classList.remove('spelldrop', 'spellover');
+}
+
+function markDropZones(hi) {
+  clearDropMarks();
+  const d = CARDS[G.g.sides[0].hand[hi].id];
+  const can = canPlay(G.g, 0, hi).ok;
+  if (d.type === 'champion') {
+    const evo = evolveTargets(G.g, 0, hi);
+    for (let i = 0; i < 4; i++) {
+      const cell = $app.querySelector('.row.mine .cell[data-s="0"][data-i="' + i + '"]');
+      if (!cell) continue;
+      const empty = !G.g.sides[0].field[i];
+      if ((empty && can) || evo.indexOf(i) >= 0) cell.classList.add('dropok');
+    }
+    return;
+  }
+  const targets = targetsFor(G.g, 0, d);
+  if (targets) {
+    targets.forEach(t => {
+      const cell = $app.querySelector('.cell[data-s="' + t.s + '"][data-i="' + t.i + '"]');
+      if (cell) cell.classList.add('dropok');
+    });
+    return;
+  }
+  if (d.type === 'spell' && can) {
+    const board = $app.querySelector('.board');
+    if (board) board.classList.add('spelldrop');
+  }
+}
+
+function dropCellAt(x, y) {
+  const el = document.elementFromPoint(x, y);
+  const cell = el && el.closest ? el.closest('.cell[data-s][data-i]') : null;
+  if (!cell) return null;
+  return { s: +cell.dataset.s, i: +cell.dataset.i };
+}
+
+function spellDropAt(x, y) {
+  const el = document.elementFromPoint(x, y);
+  if (!el || !el.closest) return false;
+  if (el.closest('.handwrap') || el.closest('.hand')) return false;
+  return !!el.closest('.board');
+}
+
+function moveDragCard(x, y) {
+  if (!cardDrag || !cardDrag.ghost) return;
+  cardDrag.ghost.style.left = x + 'px';
+  cardDrag.ghost.style.top = y + 'px';
+  $app.querySelectorAll('.cell.dropover').forEach(el => el.classList.remove('dropover'));
+  const board = $app.querySelector('.board');
+  if (board) board.classList.remove('spellover');
+  cardDrag.over = null;
+  const d = CARDS[G.g.sides[0].hand[cardDrag.hi].id];
+  if (d.type === 'spell' && !targetsFor(G.g, 0, d)) {
+    if (spellDropAt(x, y) && board) {
+      board.classList.add('spellover');
+      cardDrag.over = 'field';
+    }
+    return;
+  }
+  const hit = dropCellAt(x, y);
+  if (!hit) return;
+  const cell = $app.querySelector('.cell[data-s="' + hit.s + '"][data-i="' + hit.i + '"]');
+  if (cell && cell.classList.contains('dropok')) {
+    cell.classList.add('dropover');
+    cardDrag.over = hit;
+  }
+}
+
+function beginCardDrag(hi, card, x, y) {
+  cardDrag.moved = true;
+  document.body.classList.add('carddrag');
+  card.classList.add('dragging');
+  const ghost = card.cloneNode(true);
+  ghost.classList.add('dragcard');
+  ghost.classList.remove('dragging', 'selected', 'dim');
+  ghost.style.left = x + 'px';
+  ghost.style.top = y + 'px';
+  ghost.style.width = card.offsetWidth + 'px';
+  ghost.style.height = card.offsetHeight + 'px';
+  document.body.appendChild(ghost);
+  cardDrag.ghost = ghost;
+  markDropZones(hi);
+}
+
+function finishCardDrag(x, y) {
+  const drag = cardDrag;
+  cardDrag = null;
+  document.body.classList.remove('carddrag');
+  clearDropMarks();
+  if (!drag) return;
+  if (drag.card) drag.card.classList.remove('dragging');
+  if (drag.ghost && drag.ghost.parentNode) drag.ghost.remove();
+  if (!drag.moved) return;
+  suppressClick = true;
+  setTimeout(function () { suppressClick = false; }, 80);
+  if (!canDragHand(drag.hi)) return;
+  const d = CARDS[G.g.sides[0].hand[drag.hi].id];
+  if (d.type === 'champion') {
+    let hit = dropCellAt(x, y);
+    if ((!hit || hit.s !== 0) && drag.over && drag.over.s === 0) hit = drag.over;
+    if (!hit || hit.s !== 0) return;
+    if (evolveTargets(G.g, 0, drag.hi).indexOf(hit.i) >= 0) { doEvolve(drag.hi, hit.i); return; }
+    if (!G.g.sides[0].field[hit.i] && canPlay(G.g, 0, drag.hi).ok) doPlay(drag.hi, { s: 0, i: hit.i });
+    return;
+  }
+  const targets = targetsFor(G.g, 0, d);
+  if (targets) {
+    let hit = dropCellAt(x, y);
+    if (!hit && drag.over && drag.over.s != null) hit = drag.over;
+    if (!hit) return;
+    if (targets.some(t => t.s === hit.s && t.i === hit.i)) doPlay(drag.hi, hit);
+    return;
+  }
+  if (d.type === 'spell' && (spellDropAt(x, y) || drag.over === 'field')) doPlay(drag.hi, null);
+}
+
+$app.addEventListener('mousedown', ev => {
+  if (ev.button !== 0) return;
+  const card = ev.target.closest('[data-act="hand"]');
+  if (!card) return;
+  const hi = +card.dataset.i;
+  if (!canDragHand(hi)) return;
+  ev.preventDefault();
+  cardDrag = { hi: hi, card: card, x: ev.clientX, y: ev.clientY, moved: false, ghost: null, over: null };
+});
+
+document.addEventListener('mousemove', ev => {
+  if (!cardDrag) return;
+  const dx = ev.clientX - cardDrag.x, dy = ev.clientY - cardDrag.y;
+  if (!cardDrag.moved && dx * dx + dy * dy < 36) return;
+  if (!cardDrag.moved) beginCardDrag(cardDrag.hi, cardDrag.card, ev.clientX, ev.clientY);
+  moveDragCard(ev.clientX, ev.clientY);
+});
+
+document.addEventListener('mouseup', ev => {
+  if (!cardDrag) return;
+  finishCardDrag(ev.clientX, ev.clientY);
+});
+
 /* ---------------- Input ---------------- */
 $app.addEventListener('click', ev => {
+  if (suppressClick) { suppressClick = false; ev.preventDefault(); ev.stopPropagation(); return; }
   const el = ev.target.closest('[data-act]');
   if (!el) return;
   const act = el.dataset.act;
@@ -1298,5 +1828,7 @@ document.addEventListener('keydown', ev => {
   const n = parseInt(ev.key, 10);
   if (n >= 1 && n <= 9 && G.g.sides[0].hand[n - 1] && !G.modal) clickHand(n - 1);
 });
+
+window.addEventListener('resize', function () { placeBattleInspect(); });
 
 render();

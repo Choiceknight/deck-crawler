@@ -402,7 +402,7 @@ function uniquify(svg) {
 }
 
 function cardArtSVG(id) {
-  return `<img class="illust" src="art/${id}.jpg" alt="" data-id="${id}" onerror="artImgFallback(this)">`;
+  return `<img class="illust" src="art/${id}.jpg" alt="" draggable="false" data-id="${id}" onerror="artImgFallback(this)">`;
 }
 
 function portraitSVG(key) {

@@ -314,12 +314,16 @@ function playCard(g, s, hi, target) {
     var okT = target && t.some(function (x) { return x.s === target.s && x.i === target.i; });
     if (!okT) return { ok: false, reason: 'Invalid target' };
   }
+  if (d.type === 'champion' && target) {
+    if (target.s !== s || target.i < 0 || target.i >= me.field.length || me.field[target.i])
+      return { ok: false, reason: 'That zone is not empty' };
+  }
   me.hand.splice(hi, 1);
   spend(g, s, d.cost);
   log(g, me.name + ' plays ' + d.name + ' (cost ' + d.cost + ').');
 
   if (d.type === 'champion') {
-    var slot = me.field.indexOf(null);
+    var slot = (target && target.s === s) ? target.i : me.field.indexOf(null);
     // sick = summoning sickness: cannot attack until the start of its owner's next turn
     var champ = { uid: card.uid, card: card, equips: [], sources: [], suspended: false, buff: 0, sick: true };
     me.field[slot] = champ;
