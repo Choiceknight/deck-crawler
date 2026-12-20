@@ -253,15 +253,15 @@ function deckOf(map) {
 // Each line's starting deck is 20 cards: its 3 evolution cards + a themed package + a few shared basics.
 var LINES = {
   paladin: { name: 'Paladin', icon: '🛡️', stages: ['pal1', 'pal2', 'pal3'],
-    blurb: 'Hold the line. Guard champions, healing and immunity: outlast the enemy, then punish them.',
+    blurb: 'Guards, healing, and immunity. Outlast the enemy, then strike.',
     deck: { pal_squire: 2, pal_cleric: 1, pal_templar: 1, pal_bless: 1, pal_ward: 1, pal_judge: 1, pal_rally: 1, pal_blade: 1, pal_aegis: 1,
             knight: 1, captain: 1, shield: 1, torch: 1, study: 1, heal: 1, barrier: 1 } },
   mage: { name: 'Mage', icon: '🔮', stages: ['mag1', 'mag2', 'mag3'],
-    blurb: 'Spells win games. Burn the enemy commander, draw cards, bend the memory gauge and freeze their champions.',
+    blurb: 'Spells that burn, draw cards, and freeze their champions.',
     deck: { mag_imp: 2, mag_familiar: 1, mag_golem: 1, mag_arcane: 2, mag_fire: 1, mag_frost: 1, mag_insight: 1, mag_time: 1, mag_staff: 1, mag_orb: 1,
             shield: 1, knight: 1, medic: 1, bolt: 1, torch: 1 } },
   shinobi: { name: 'Shinobi', icon: '🥷', stages: ['shi1', 'shi2', 'shi3'],
-    blurb: 'Strike from the shadows. Evasive attackers slip past Guards; assassinate, ambush and burst the commander down.',
+    blurb: 'Evasive attacks that slip past Guards and burst the commander down.',
     deck: { shi_scout: 2, shi_kunoichi: 1, shi_smoke: 1, shi_master: 1, shi_silent: 1, shi_vanish: 1, shi_flurry: 1, shi_ambush: 1, shi_katana: 1, shi_kunai: 1,
             knight: 1, shield: 1, heal: 1, study: 1, shackle: 1, torch: 1 } },
 };

@@ -43,7 +43,7 @@ function startTutorial(lineKey) {
   };
   startBattle('goblins', 'tutorial', 1, 1);
   dealTutorialHand();
-  render();
+  playOpeningDraw();
 }
 function dealTutorialHand() {
   const side = G.g.sides[0];
@@ -56,25 +56,136 @@ function dealTutorialHand() {
   while (side.hand.length < RULES.START_HAND && side.deck.length) side.hand.push(side.deck.pop());
 }
 
+const TUTO_FOCUS = {
+  paladin: { champ: 'pal1', equip: 'pal_blade', spell: 'heal', evolve: 'pal2' },
+  mage: { champ: 'mag1', equip: 'mag_staff', spell: 'mag_arcane', evolve: 'mag2' },
+  shinobi: { champ: 'shi1', equip: 'shi_katana', spell: 'shi_flurry', evolve: 'shi2' },
+};
 const COACH = [
-  { title: 'Welcome', text: 'You are the commander. Your life is the bar under your portrait. Reduce the enemy commander to 0 life to win. If your life hits 0, you lose.' },
-  { title: 'The field', text: 'Each side has 4 champion and ally zones, a deck and a void. Played cards that leave the field go to the void. When the deck runs out, the void is shuffled back into the deck.' },
-  { title: 'Memory', text: 'The gauge in the middle is memory. A battle starts at 0. Playing a card spends its cost and slides the marker toward your opponent. If the marker crosses 0, your turn ends and the opponent starts with the overflow.' },
-  { title: 'Passing', text: 'You can pass instead of playing. The opponent then starts their turn with 3 memory. Press E, or click Pass, whenever you are done.' },
-  { title: 'Play a champion', text: 'Drag a champion or ally onto any of your four zones, or click it and then click it again to summon it. A card that costs more than your memory can still be played: the extra cost is handed to the opponent and your turn ends.', wait: 'summon' },
-  { title: 'Summoning sickness', text: 'A champion you just summoned shows a sprout. It cannot attack until your next turn.' },
-  { title: 'Your hand', text: 'Champions fight. Spells have an instant effect and then go to the void. Drag a spell onto the field to play it, or click it twice. Equipment attaches under one of your champions and stays there, sticking out of the side.' },
-  { title: 'Attack', text: 'When a champion is ready, click it, then click Attack, then click the enemy commander or a suspended enemy champion. An attack arrow shows the strike.', wait: 'attack' },
-  { title: 'Guard and blocking', text: 'A Guard champion can block an attack aimed at its commander, but only while it is untapped. If a blocker is offered, you choose whether to block or take the hit.' },
-  { title: 'Suspend', text: 'After a champion attacks, or after it blocks, it is suspended: rotated and unable to block. It untaps at the start of its owner\'s next turn.' },
-  { title: 'Equipment', text: 'Drag an equipment card onto one of your champions or allies, or select it and click that champion. It adds power and sometimes an extra effect. A champion can hold 2 pieces of equipment.' },
-  { title: 'Evolve', text: 'Your line starts as a Rookie, an Elite and a Hero. If the matching champion is on your field, play the next stage onto it. Evolving costs less than playing the card normally, keeps its equipment, and draws a card.' },
+  { title: 'Welcome', spot: 'cmdr0', text: 'You are the commander. Your life is the glowing bar under your portrait. Reduce the enemy commander to 0 life to win. If your life hits 0, you lose.' },
+  { title: 'The field', spot: 'zones', text: 'Each side has 4 champion and ally zones, a deck and a void. The glowing zones are your deck and void. Played cards that leave the field go to the void. When the deck runs out, the void is shuffled back into the deck.' },
+  { title: 'Memory', spot: 'gauge', text: 'The glowing gauge in the middle is memory. A battle starts at 0. Playing a card spends its cost and slides the marker toward your opponent. If the marker crosses 0, your turn ends and the opponent starts with the overflow.' },
+  { title: 'Play a champion', wait: 'summon', focus: 'champ', text: 'Play the glowing champion. Drag it onto any of your four zones, or click it and then click it again. Allies are played the same way. A card that costs more than your memory can still be played: the extra cost is handed to the opponent and your turn ends.' },
+  { title: 'Summoning sickness', spot: 'sick', text: 'When a champion or ally is first played they cannot attack due to summoning sickness.' },
+  { title: 'Attack', wait: 'attack', needTurn: true, spot: 'ready', text: 'When your champion or ally is ready, click the glowing champion or ally, then click Attack, then click the enemy commander or a suspended enemy champion or ally.' },
+  { title: 'Guard and blocking', text: 'A Guard champion or ally can block an attack aimed at its commander, but only while it is untapped. If a blocker is offered, you choose whether to block or take the hit.' },
+  { title: 'Suspend', spot: 'susp', text: 'After a champion or ally attacks, or after it blocks, it is suspended: rotated and unable to block. The glowing champion or ally untaps at the start of your next turn.' },
+  { title: 'Equipment', wait: 'equip', needTurn: true, focus: 'equip', text: 'Equip the glowing card. Drag it onto one of your champions or allies, or select it and click that champion or ally. Equipment adds power and stays attached. A champion or ally can hold 2 pieces.' },
+  { title: 'Spells', wait: 'spell', needTurn: true, focus: 'spell', text: 'Play the glowing spell. Drag it onto the field, or click it twice. A spell has an instant effect and then goes to the void.' },
+  { title: 'Evolve', wait: 'evolve', needTurn: true, focus: 'evolve', text: 'Evolve with the glowing Elite. If your Rookie is on the field, play the Elite onto it. Evolving costs less than playing the card normally, keeps its equipment, and draws a card.' },
   { title: 'Card icons', demo: 'icons', text: 'Icons sit on the type line.' },
-  { title: 'Reading cards', text: 'Hover a card to preview it on the right. Right-click any card, or left-click a champion on the field, to open the zoom window. The zoom window shows attached equipment and earlier evolution stages.', wait: 'inspect' },
-  { title: 'The run', text: 'A real run is a map that moves left to right. Each act has fights, elites, one campfire, and a boss. Acts 3 and 4 sometimes have a second campfire. Later acts stay hidden until you reach them. Campfires let you rest, recruit cards, or purge a card.' },
-  { title: 'Your turn', text: 'That covers the rules. Finish this practice battle, or leave from the menu when you are ready. Good luck.' },
+  { title: 'Reading cards', wait: 'inspect', spot: 'minefield', text: 'Click the glowing champion or ally on the field, or right-click any card, to open the zoom window. Hover a card to preview it on the right.' },
+  { title: 'Passing', wait: 'pass', needTurn: true, spot: 'pass', text: 'Click the glowing Pass button, or press E, when you are done. The opponent then starts their turn with 3 memory.' },
+  { title: 'The run', text: 'A real run is a map that moves left to right. Each act has fights, elites, campfires, and a boss. Later acts stay hidden until you reach them. At a campfire you can rest to heal, recruit new cards into your deck, or purge a card you no longer want.' },
+  { title: 'Your turn', free: true, text: 'That covers the rules. Finish this practice battle, or leave from the menu when you are ready. Good luck.' },
 ];
 function coachStep() { return G && G.coach && COACH[G.coach.step]; }
+function coachOn() { return !!(G && G.tutorial && G.coach && G.screen === 'combat' && coachStep()); }
+function coachFocusId(focus) {
+  const pack = G && TUTO_FOCUS[G.line];
+  return pack && focus && pack[focus] ? pack[focus] : null;
+}
+function coachHandIndex(id) {
+  if (!G || !G.g || !id) return -1;
+  return G.g.sides[0].hand.findIndex(c => c.id === id);
+}
+function coachFieldHas(id) {
+  if (!G || !G.g || !id) return false;
+  return G.g.sides[0].field.some(c => c && (c.card.id === id || (c.sources || []).some(s => s.id === id)));
+}
+function coachEquipped(id) {
+  if (!G || !G.g || !id) return false;
+  return G.g.sides[0].field.some(c => c && c.equips.some(e => e.id === id));
+}
+function coachInVoid(id) {
+  if (!G || !G.g || !id) return false;
+  return G.g.sides[0].void.some(c => c.id === id);
+}
+function coachReadyChamp() {
+  if (!G || !G.g) return -1;
+  for (let i = 0; i < 4; i++) if (canAttack(G.g, 0, i)) return i;
+  return -1;
+}
+function coachOwnChamp() {
+  if (!G || !G.g) return -1;
+  for (let i = 0; i < 4; i++) if (G.g.sides[0].field[i]) return i;
+  return -1;
+}
+function coachTaskDone(s) {
+  if (!s || !s.wait) return false;
+  const id = coachFocusId(s.focus);
+  if (s.wait === 'summon') return coachFieldHas(id);
+  if (s.wait === 'equip') return coachEquipped(id);
+  if (s.wait === 'spell') return coachInVoid(id);
+  if (s.wait === 'evolve') return coachFieldHas(id);
+  if (s.wait === 'attack') return !!(G.coach && G.coach.attacked);
+  if (s.wait === 'inspect') return !!(G.coach && G.coach.inspected);
+  if (s.wait === 'pass') return !!(G.coach && G.coach.passed);
+  return false;
+}
+function coachTaskOpen(s) {
+  if (!s || !s.wait) return true;
+  const id = coachFocusId(s.focus);
+  if (s.wait === 'summon') return coachHandIndex(id) >= 0 || coachFieldHas(id);
+  if (s.wait === 'equip') return (coachHandIndex(id) >= 0 && coachOwnChamp() >= 0) || coachEquipped(id);
+  if (s.wait === 'spell') return coachHandIndex(id) >= 0 || coachInVoid(id);
+  if (s.wait === 'evolve') return (coachHandIndex(id) >= 0 && evolveTargets(G.g, 0, coachHandIndex(id)).length > 0) || coachFieldHas(id);
+  if (s.wait === 'attack') return coachOwnChamp() >= 0;
+  if (s.wait === 'inspect') return coachOwnChamp() >= 0;
+  if (s.wait === 'pass') return true;
+  return true;
+}
+function coachCatchUp() {
+  if (!coachOn()) return;
+  let guard = 0;
+  while (G.coach && guard++ < COACH.length) {
+    const s = coachStep();
+    if (!s || !s.wait) break;
+    if (coachTaskDone(s)) {
+      if (G.coach.step < COACH.length - 1) G.coach.step++;
+      else G.coach = null;
+      continue;
+    }
+    if (!coachTaskOpen(s)) {
+      if (G.coach.step < COACH.length - 1) G.coach.step++;
+      else G.coach = null;
+      continue;
+    }
+    break;
+  }
+}
+function coachAllowsHand(i) {
+  if (!coachOn() || coachStep().free) return true;
+  const s = coachStep();
+  if (!s.wait || (s.wait !== 'summon' && s.wait !== 'equip' && s.wait !== 'spell' && s.wait !== 'evolve')) return false;
+  if (s.needTurn && !isMyTurn()) return false;
+  const id = coachFocusId(s.focus);
+  const inst = G.g.sides[0].hand[i];
+  return !!(inst && id && inst.id === id);
+}
+function coachAllowsSlot(side, idx) {
+  if (!coachOn() || coachStep().free) return true;
+  const s = coachStep();
+  const c = G.g.sides[side].field[idx];
+  if (s.wait === 'inspect') return !!c;
+  if (s.wait === 'attack') {
+    if (!isMyTurn()) return false;
+    if (side === 0) return !!(c && canAttack(G.g, 0, idx));
+    return !!(c && c.suspended);
+  }
+  if (s.wait === 'summon' && G.ui.sel !== null && coachAllowsHand(G.ui.sel)) return side === 0 && !c;
+  if (s.wait === 'evolve' && G.ui.sel !== null && coachAllowsHand(G.ui.sel)) return side === 0 && evolveTargets(G.g, 0, G.ui.sel).indexOf(idx) >= 0;
+  if (s.wait === 'equip' && G.ui.sel !== null && coachAllowsHand(G.ui.sel)) return side === 0 && !!c;
+  if (!s.wait && (s.spot === 'sick' || s.spot === 'susp' || s.spot === 'minefield')) return side === 0 && !!c;
+  return false;
+}
+function coachNote() {
+  const s = coachStep();
+  if (!s || !s.wait) return '';
+  if (s.needTurn && G.g && G.g.turn !== 0) return 'Wait for your turn, then finish this task.';
+  if (s.wait === 'attack' && coachReadyChamp() < 0) return 'Wait until your champion or ally can attack.';
+  return 'Finish this task to continue.';
+}
 function iconLessonHTML() {
   const row = (icon, label) => `<div class="iconrow"><span class="iconmark">${icon}</span><span class="iconleader"></span><span class="iconlbl">${label}</span></div>`;
   return `<div class="iconrail">
@@ -91,23 +202,36 @@ function coachHTML() {
   const s = coachStep();
   if (!s) return '';
   const last = G.coach.step >= COACH.length - 1;
+  const note = coachNote();
   return `<div class="coach${s.demo ? ' has-demo' : ''}">
     <div class="coachtop"><b>${s.title}</b><span>${G.coach.step + 1} / ${COACH.length}</span></div>
     <p>${s.text}</p>
     ${s.demo === 'icons' ? iconLessonHTML() : ''}
     <div class="coachbtns">
-      ${s.wait && !last ? '<span class="coachwait">Do this, or skip ahead</span>' : ''}
-      <button class="btn" data-act="coachnext">${last ? 'Got it' : 'Next'}</button>
+      ${note ? `<span class="coachwait">${note}</span>` : ''}
+      ${s.wait ? '' : `<button class="btn" data-act="coachnext">${last ? 'Got it' : 'Next'}</button>`}
       <button class="btn ghost" data-act="coachskip">Skip lesson</button>
     </div>
   </div>`;
 }
 function coachAdvance(kind) {
-  if (!G || !G.coach) return;
+  if (!G || !G.coach || !kind) return;
   const s = coachStep();
-  if (s && s.wait && kind && s.wait !== kind) return;
+  if (!s || s.wait !== kind) return;
+  if (kind === 'inspect') G.coach.inspected = true;
+  if (kind === 'pass') G.coach.passed = true;
+  if (kind === 'attack') G.coach.attacked = true;
   if (G.coach.step < COACH.length - 1) G.coach.step++;
   else G.coach = null;
+  coachCatchUp();
+}
+function coachNext() {
+  if (!G || !G.coach) return;
+  const s = coachStep();
+  if (s && s.wait) return;
+  if (G.coach.step < COACH.length - 1) G.coach.step++;
+  else G.coach = null;
+  coachCatchUp();
 }
 
 function newRun(lineKey) {
@@ -154,13 +278,13 @@ function startBattle(enemyKey, kind, scale, floor) {
   const elife = Math.round(e.life * (scale || 1));
   const ecfg = { name: e.name, icon: e.icon, life: elife, maxLife: elife, aggr: e.aggr, deck: e.deck.map(mkInst) };
   G.g = newGame(pcfg, ecfg);
-  G.ui = { kind, f: floor, sel: null, atk: null, busy: false, prompt: null, enemyKey, last: null };
+  G.ui = { kind, f: floor, sel: null, atk: null, busy: true, prompt: null, enemyKey, last: null, holdUids: null };
   G.screen = 'combat';
   G.modal = null;
   fx('deck0', '🔀 Shuffled', 'buff'); fx('deck0', '', 'shufflefx');   // both decks are shuffled at the start of every battle
   fx('deck1', '🔀 Shuffled', 'buff'); fx('deck1', '', 'shufflefx');
   render();
-  turnBanner(true);
+  if (!G.tutorial) playOpeningDraw();
 }
 
 // A banner that sweeps across the board to announce whose turn it is. Never blocks input.
@@ -205,9 +329,10 @@ function showToast(msg) {
   setTimeout(() => { if (G && G.toast === msg) { G.toast = null; render(); } }, 1500);
 }
 
-async function afterPlayerAction() {
+async function afterPlayerAction(mark) {
   queueEvents();
-  render();
+  if (mark) await settleMotion(mark);
+  else render();
   await checkBattleEnd();
   if (G.screen !== 'combat' || G.g.over) return;
   if (G.g.turn === 1) await runEnemyTurn();
@@ -257,6 +382,7 @@ function clearSel() { G.ui.sel = null; G.ui.atk = null; }
 
 function clickHand(i) {
   if (!isMyTurn()) return;
+  if (!coachAllowsHand(i)) { showToast(coachStep() && coachStep().wait ? 'Play the glowing card first' : 'Click Next to continue the lesson'); return; }
   const g = G.g, ui = G.ui, inst = g.sides[0].hand[i];
   const chk = canPlay(g, 0, i);
   const evo = evolveTargets(g, 0, i);
@@ -265,6 +391,7 @@ function clickHand(i) {
   ui.atk = null;
   if (ui.sel === i) {
     if (!d.target) {
+      if (coachOn() && coachStep().wait === 'evolve') { showToast('Play it onto your glowing champion to evolve'); return; }
       if (chk.ok) doPlay(i, null);     // confirm a normal play
       else showToast(chk.reason + ' (click a glowing champion to evolve instead)');
     } else { ui.sel = null; render(); } // cancel targeting
@@ -378,10 +505,11 @@ async function doEvolve(hi, slot) {
   await animatePlay(0, hi, null, slot);
   G.ui.busy = true;
   if (d.lineCard && fromId) await playEvolveCinematic(fromId, d.id);
+  const mark = beginMotion();
   const r = evolveCard(g, 0, hi, slot);
   if (!r.ok) { G.ui.busy = false; showToast(r.reason); return; }
   coachAdvance('evolve');
-  await afterPlayerAction();
+  await afterPlayerAction(mark);
 }
 
 async function doPlay(i, target) {
@@ -394,12 +522,13 @@ async function doPlay(i, target) {
   G.ui.last = { id: d.id, equips: [], who: 'You' };
   clearSel();
   await animatePlay(0, i, target, null);
+  const mark = beginMotion();
   const r = playCard(g, 0, i, target);
   if (!r.ok) { showToast(r.reason); return; }
   if (d.type === 'champion') coachAdvance('summon');
   else if (d.type === 'equipment') coachAdvance('equip');
   else coachAdvance('spell');
-  await afterPlayerAction();
+  await afterPlayerAction(mark);
 }
 
 // Clicking a zone: if a card/attack is waiting for a target this picks it,
@@ -407,6 +536,10 @@ async function doPlay(i, target) {
 function clickSlot(side, idx) {
   const g = G.g, ui = G.ui;
   const c = g.sides[side].field[idx];
+  if (coachOn() && !coachAllowsSlot(side, idx)) {
+    showToast('Finish the highlighted task first');
+    return;
+  }
   if (isMyTurn()) {
     if (ui.sel !== null) {
       const d = CARDS[g.sides[0].hand[ui.sel].id];
@@ -426,6 +559,7 @@ function clickSlot(side, idx) {
 function beginAttack(idx) {
   G.inspect = null;
   if (!isMyTurn()) { render(); return; }
+  if (coachOn() && !coachStep().free && coachStep().wait !== 'attack') { showToast('Finish the highlighted task first'); render(); return; }
   if (!canAttack(G.g, 0, idx)) { showToast('That champion cannot attack right now'); return; }
   G.ui.sel = null; G.ui.atk = idx;
   render();
@@ -433,6 +567,7 @@ function beginAttack(idx) {
 
 function clickCommander(side) {
   if (!isMyTurn() || side !== 1 || G.ui.atk === null) return;
+  if (coachOn() && !coachStep().free && coachStep().wait !== 'attack') { showToast('Finish the highlighted task first'); return; }
   doAttack(G.ui.atk, { kind: 'commander' });
 }
 
@@ -527,8 +662,8 @@ function flyCard(id, fromEl, toEl, mode, slow) {
     if (mode !== 'spell') { el.remove(); return; }
     // Spell: pause face-up in the middle of the board, then burst away while its effect resolves.
     return sleep(900 * (slow ? 1.35 : 1) * ANIM).then(() => {
-      el.animate([{ transform: T(b, sB, 0), opacity: 1 }, { transform: T(b, sB * 1.35, 0), opacity: 0 }],
-        { duration: dur(420), easing: 'ease-out', fill: 'forwards' }).finished.catch(() => {}).then(() => el.remove());
+      el.animate([{ transform: T(b, sB, 0), opacity: 1 }, { transform: T(b, sB * 1.08, 0), opacity: 0 }],
+        { duration: dur(220), easing: 'ease-out', fill: 'forwards' }).finished.catch(() => {}).then(() => el.remove());
     });
   });
 }
@@ -550,6 +685,159 @@ async function animatePlay(s, hi, target, evoSlot) {
   else { to = $app.querySelector('.gauge'); mode = 'spell'; }
   await flyCard(inst.id, from, to, mode, s === 1);
   if (s === 0) G.ui.busy = false;
+}
+
+function rectCenter(el) {
+  if (!el) return null;
+  const r = el.getBoundingClientRect();
+  return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, h: r.height };
+}
+function snapBoard() {
+  if (!G || !G.g) return null;
+  return G.g.sides.map(sd => ({
+    hand: sd.hand.map(c => ({ uid: c.uid, id: c.id })),
+    deck: sd.deck.map(c => ({ uid: c.uid, id: c.id })),
+    void: sd.void.map(c => ({ uid: c.uid, id: c.id })),
+    field: sd.field.map((c, i) => c ? {
+      uid: c.uid, id: c.card.id, slot: i,
+      equips: c.equips.map(e => ({ uid: e.uid, id: e.id })),
+      sources: (c.sources || []).map(e => ({ uid: e.uid, id: e.id }))
+    } : null)
+  }));
+}
+function captureMotionRects() {
+  const rects = { hand: {}, field: {}, deck: [null, null], void: [null, null], gauge: rectCenter($app.querySelector('.gauge')) };
+  if (!G || !G.g) return rects;
+  G.g.sides[0].hand.forEach(c => {
+    rects.hand[c.uid] = rectCenter($app.querySelector('[data-act="hand"][data-uid="' + c.uid + '"]'));
+  });
+  G.g.sides.forEach((sd, s) => {
+    rects.deck[s] = rectCenter($app.querySelector('[data-fx="deck' + s + '"] .zone'));
+    rects.void[s] = rectCenter($app.querySelector('[data-act="void"][data-s="' + s + '"] .zone'));
+    sd.field.forEach((c, i) => {
+      if (!c) return;
+      const box = rectCenter($app.querySelector('.cell[data-s="' + s + '"][data-i="' + i + '"] .fc')) ||
+        rectCenter($app.querySelector('.cell[data-s="' + s + '"][data-i="' + i + '"]'));
+      rects.field[c.uid] = box;
+      c.equips.forEach(e => { rects.field[e.uid] = box; });
+      (c.sources || []).forEach(e => { rects.field[e.uid] = box; });
+    });
+  });
+  return rects;
+}
+function beginMotion() {
+  return { snap: snapBoard(), rects: captureMotionRects() };
+}
+function uidIndex(list) {
+  const out = {};
+  (list || []).forEach(c => { out[c.uid] = c; });
+  return out;
+}
+function fieldUidIndex(field) {
+  const out = {};
+  (field || []).forEach(c => {
+    if (!c) return;
+    out[c.uid] = c;
+    c.equips.forEach(e => { out[e.uid] = e; });
+    c.sources.forEach(e => { out[e.uid] = e; });
+  });
+  return out;
+}
+function flyMotion(id, from, toEl, faceDown, kind) {
+  if (!from || !toEl) return Promise.resolve();
+  const dest = rectCenter(toEl);
+  if (!dest) return Promise.resolve();
+  const el = document.createElement('div');
+  el.className = 'flycard ' + kind + (faceDown ? ' facedown' : '');
+  el.innerHTML = faceDown ? '<div class="cardback"></div>' : bigCardHTML(id, { size: kind === 'tovoid' ? 'field' : 'hand' });
+  document.body.appendChild(el);
+  if (!faceDown) fitCardNames(el);
+  const W = el.offsetWidth, H = el.offsetHeight;
+  const startScale = Math.max(0.28, Math.min(1, (from.h || H) / H));
+  const endScale = kind === 'tovoid' ? 0.28 : Math.max(0.42, Math.min(1, (dest.h || H) / H));
+  const T = (p, s, rot) => 'translate(' + (p.x - W / 2) + 'px, ' + (p.y - H / 2) + 'px) scale(' + s + ') rotate(' + (rot || 0) + 'deg)';
+  const mid = { x: (from.x + dest.x) / 2, y: Math.min(from.y, dest.y) - 46 };
+  const dur = Math.max(1, (kind === 'tovoid' ? 624 : 552) * SPEED * PACE);
+  const fly = el.animate([
+    { transform: T(from, startScale, kind === 'draw' ? -8 : 6), opacity: 0.95 },
+    { transform: T(mid, Math.max(startScale, endScale) * 1.08, 0), opacity: 1, offset: 0.55 },
+    { transform: T(dest, endScale, 0), opacity: kind === 'tovoid' ? 0.15 : 1 }
+  ], { duration: dur, easing: 'cubic-bezier(.2,.7,.2,1)', fill: 'forwards' });
+  return fly.finished.catch(() => {}).then(() => { el.remove(); });
+}
+function drawDest(side, uid) {
+  if (side === 0) return $app.querySelector('[data-act="hand"][data-uid="' + uid + '"]');
+  return $app.querySelector('.handbacks .back[data-uid="' + uid + '"]');
+}
+async function runMotionJobs(jobs) {
+  await Promise.all(jobs.map(async (job, n) => {
+    if (job.delay) await sleep(job.delay);
+    else if (n) await sleep(n * 84);
+    const dest = job.kind === 'draw' ? drawDest(job.side, job.card.uid)
+      : $app.querySelector('[data-act="void"][data-s="' + job.side + '"] .zone');
+    await flyMotion(job.card.id, job.from, dest, job.faceDown, job.kind === 'draw' ? 'draw' : 'tovoid');
+    if (job.kind === 'draw' && G && G.ui && G.ui.holdUids) {
+      delete G.ui.holdUids[job.card.uid];
+      const shown = drawDest(job.side, job.card.uid);
+      if (shown) shown.classList.remove('arriving');
+    }
+  }));
+}
+async function settleMotion(mark) {
+  if (!G || !G.g || !mark || !mark.snap) { render(); return; }
+  const after = snapBoard();
+  const jobs = [];
+  const hold = {};
+  for (let s = 0; s < 2; s++) {
+    const before = mark.snap[s];
+    const now = after[s];
+    const oldHand = uidIndex(before.hand);
+    const oldVoid = uidIndex(before.void);
+    const oldDeck = uidIndex(before.deck);
+    const oldField = fieldUidIndex(before.field);
+    now.hand.forEach(c => {
+      if (oldHand[c.uid]) return;
+      hold[c.uid] = true;
+      let from = mark.rects.deck[s];
+      if (oldField[c.uid]) from = mark.rects.field[c.uid] || from;
+      else if (oldVoid[c.uid] && before.deck.length) from = mark.rects.void[s] || from;
+      jobs.push({ kind: 'draw', side: s, card: c, from: from, faceDown: s === 1 });
+    });
+    now.void.forEach(c => {
+      if (oldVoid[c.uid]) return;
+      let from = mark.rects.gauge;
+      if (oldField[c.uid]) from = mark.rects.field[c.uid] || from;
+      else if (oldHand[c.uid]) from = CARDS[c.id].type === 'spell' ? (mark.rects.gauge || mark.rects.hand[c.uid]) : (mark.rects.hand[c.uid] || from);
+      else if (oldDeck[c.uid]) from = mark.rects.deck[s] || from;
+      jobs.push({ kind: 'void', side: s, card: c, from: from, faceDown: false });
+    });
+  }
+  G.ui.busy = true;
+  G.ui.holdUids = hold;
+  render();
+  await runMotionJobs(jobs);
+  if (!G || !G.ui) return;
+  G.ui.holdUids = null;
+  render();
+}
+async function playOpeningDraw() {
+  if (!G || !G.g || !G.ui) return;
+  G.ui.busy = true;
+  const hold = {};
+  G.g.sides.forEach(sd => sd.hand.forEach(c => { hold[c.uid] = true; }));
+  G.ui.holdUids = hold;
+  render();
+  const jobs = [];
+  G.g.sides.forEach((sd, s) => {
+    const from = rectCenter($app.querySelector('[data-fx="deck' + s + '"] .zone'));
+    sd.hand.forEach((c, i) => jobs.push({ kind: 'draw', side: s, card: { uid: c.uid, id: c.id }, from: from, faceDown: s === 1, delay: i * 144 }));
+  });
+  await runMotionJobs(jobs);
+  if (!G || !G.ui) return;
+  G.ui.holdUids = null;
+  G.ui.busy = false;
+  render();
+  turnBanner(G.g.turn === 0);
 }
 
 // Move the blocking card out of its zone and park it in front of its commander.
@@ -767,18 +1055,21 @@ async function doAttack(ci, target) {
   }
   endIntercept(intercept);
   G.ui.busy = false;
+  const mark = beginMotion();
   const r = attack(g, 0, ci, target, blk);
   if (!r.ok) { showToast(r.reason); return; }
   coachAdvance('attack');
-  await afterPlayerAction();
+  await afterPlayerAction(mark);
 }
 
 async function passTurn() {
   if (!isMyTurn()) return;
+  if (coachOn() && !coachStep().free && coachStep().wait !== 'pass') { showToast('Finish the highlighted task first'); return; }
   clearSel();
+  const mark = beginMotion();
   pass(G.g, 0);
   coachAdvance('pass');
-  await afterPlayerAction();
+  await afterPlayerAction(mark);
 }
 
 /* ---------------- Enemy turn ---------------- */
@@ -802,21 +1093,36 @@ async function runEnemyTurn() {
     if (a.type === 'pass') {
       showToast(g.sides[1].name + ' passes');
       await sleep(1200);
+      const mark = beginMotion();
       pass(g, 1);
+      queueEvents();
+      await settleMotion(mark);
+      await sleep(2100);
+      continue;
     } else if (a.type === 'play') {
       const inst = g.sides[1].hand[a.hi];
       ui.last = { id: inst.id, equips: [], who: g.sides[1].name };
       showPV(inst.id, []);
       await animatePlay(1, a.hi, a.target, null);  // card flies out of their hand onto the board
+      const mark = beginMotion();
       const r = playCard(g, 1, a.hi, a.target);
       if (!r.ok) pass(g, 1);
+      queueEvents();
+      await settleMotion(mark);
+      await sleep(2100);
+      continue;
     } else if (a.type === 'evolve') {
       const inst = g.sides[1].hand[a.hi];
       ui.last = { id: inst.id, equips: [], who: g.sides[1].name };
       showPV(inst.id, []);
       await animatePlay(1, a.hi, null, a.slot);
+      const mark = beginMotion();
       const r = evolveCard(g, 1, a.hi, a.slot);
       if (!r.ok) pass(g, 1);
+      queueEvents();
+      await settleMotion(mark);
+      await sleep(2100);
+      continue;
     } else if (a.type === 'attack') {
       const atk = g.sides[1].field[a.ci];
       ui.acting = { side: 1, idx: a.ci };        // highlight the attacker first
@@ -844,8 +1150,13 @@ async function runEnemyTurn() {
         if (intercept.blockShield) intercept.blockShield.classList.add('struck');
       }
       endIntercept(intercept);
+      const mark = beginMotion();
       attack(g, 1, a.ci, a.target, blk);
       ui.acting = null;
+      queueEvents();
+      await settleMotion(mark);
+      await sleep(2100);                            // let the result be read
+      continue;
     }
     queueEvents();
     render();
@@ -912,7 +1223,8 @@ function cardHTML(id, o) {
 }
 
 function handCardHTML(inst, i, cls) {
-  return cardHTML(inst.id, { size: 'hand', cls: 'hc ' + (cls || ''), attrs: `data-act="hand" data-i="${i}" data-pv="${inst.id}"` });
+  const arriving = G.ui && G.ui.holdUids && G.ui.holdUids[inst.uid] ? ' arriving' : '';
+  return cardHTML(inst.id, { size: 'hand', cls: 'hc ' + (cls || '') + arriving, attrs: `data-act="hand" data-i="${i}" data-uid="${inst.uid}" data-pv="${inst.id}"` });
 }
 
 function plainCardHTML(idOrInst, attrs) {
@@ -950,8 +1262,9 @@ function zoneHTML(label, count, extra, attrs, top) {
 function commanderHTML(s) {
   const g = G.g, sd = g.sides[s], ui = G.ui;
   const targetable = s === 1 && ui.atk !== null && isMyTurn();
+  const coachCmdr = coachOn() && ((coachStep().spot === 'cmdr0' && s === 0) || (coachStep().wait === 'attack' && s === 1 && ui.atk !== null));
   const pct = Math.max(0, sd.life / sd.maxLife * 100);
-  return `<div class="cmdr ${s === 1 ? 'enemy' : 'me'} ${targetable ? 'targetable' : ''} ${g.turn === s && !g.over ? 'active' : ''}"
+  return `<div class="cmdr ${s === 1 ? 'enemy' : 'me'} ${targetable ? 'targetable' : ''} ${coachCmdr ? 'coachglow' : ''} ${g.turn === s && !g.over ? 'active' : ''}"
       data-act="cmdr" data-s="${s}" data-fx="c${s}">
     <div class="csprite">${portraitSVG(s === 0 ? 'you' : (G.ui && G.ui.enemyKey) || 'goblins')}</div>
     <div class="cn">${sd.name}</div>
@@ -979,14 +1292,24 @@ function fieldHTML(s) {
     }
     if (!c) {
       const place = sel && sel.type === 'champion' && s === 0 && isMyTurn() && canPlay(g, 0, ui.sel).ok;
-      return `<div class="cell" data-act="slot" data-s="${s}" data-i="${i}"><div class="slot ${place ? 'target' : ''}">${place ? 'Place' : ''}</div></div>`;
+      const glow = coachOn() && coachStep().wait === 'summon' && s === 0 && isMyTurn() ? ' coachglow' : '';
+      return `<div class="cell" data-act="slot" data-s="${s}" data-i="${i}"><div class="slot ${place ? 'target' : ''}${glow}">${place ? 'Place' : ''}</div></div>`;
+    }
+    if (coachOn()) {
+      const spot = coachStep().spot, wait = coachStep().wait;
+      if (s === 0 && spot === 'sick' && c.sick) cls += ' coachglow';
+      else if (s === 0 && spot === 'susp' && c.suspended) cls += ' coachglow';
+      else if (s === 0 && (spot === 'ready' || wait === 'attack') && canAttack(g, 0, i)) cls += ' coachglow';
+      else if (s === 0 && (spot === 'minefield' || wait === 'inspect')) cls += ' coachglow';
+      else if (s === 0 && wait === 'evolve' && ui.sel !== null && evolveTargets(g, 0, ui.sel).includes(i)) cls += ' coachglow';
+      else if (s === 0 && wait === 'equip' && ui.sel !== null) cls += ' coachglow';
     }
     return champHTML(c, s, i, cls);
   };
   cells.push(slotCell(0), slotCell(1),
-    zoneHTML('Deck', sd.deck.length, 'deck', `data-fx="deck${s}"`),
+    zoneHTML('Deck', sd.deck.length, 'deck' + (coachOn() && coachStep().spot === 'zones' && s === 0 ? ' coachglow' : ''), `data-fx="deck${s}"`),
     slotCell(2), slotCell(3),
-    zoneHTML('Void', sd.void.length, 'void', `data-act="void" data-s="${s}"`,
+    zoneHTML('Void', sd.void.length, 'void' + (coachOn() && coachStep().spot === 'zones' && s === 0 ? ' coachglow' : ''), `data-act="void" data-s="${s}"`,
       sd.void.length ? `<div class="vtop">${CARDS[sd.void[sd.void.length - 1].id].icon}</div>` : ''));
   return `<div class="field">${cells.join('')}</div>`;
 }
@@ -1009,12 +1332,12 @@ function gaugeHTML() {
     cells += `<div class="gcw${v === 0 ? ' iszero' : ''}${v === RULES.MEM_MAX ? ' sideme' : ''}${v === -RULES.MEM_MAX ? ' sidefoe' : ''}">
       <div class="ptr ${here ? 'here' : ghost ? 'ghost' : ''}">${here ? '▼' : ghost ? '▽' : ''}</div>
       <div class="gc ${side} ${here ? 'on' : ''}">${Math.abs(v)}</div>
-      ${v === 0 ? `<button class="btn end passbtn" data-act="pass" ${isMyTurn() ? '' : 'disabled'}>PASS</button>` : ''}
+      ${v === 0 ? `<button class="btn end passbtn${coachOn() && coachStep().wait === 'pass' && isMyTurn() ? ' coachglow' : ''}" data-act="pass" ${isMyTurn() && (!coachOn() || coachStep().free || coachStep().wait === 'pass') ? '' : 'disabled'}>PASS</button>` : ''}
       ${v === RULES.MEM_MAX ? '<div class="glabel me">YOU</div>' : ''}
       ${v === -RULES.MEM_MAX ? '<div class="glabel foe">ENEMY</div>' : ''}
     </div>`;
   }
-  return `<div class="gauge" data-fx="gauge">
+  return `<div class="gauge${coachOn() && coachStep().spot === 'gauge' ? ' coachglow' : ''}" data-fx="gauge">
     <div class="gcells">${cells}</div>
   </div>`;
 }
@@ -1090,6 +1413,7 @@ function syncAttackCursor() {
 function render() {
   hideChipPop();
   syncAttackCursor();
+  if (G && G.screen === 'combat') coachCatchUp();
   if (!G) {
     let html = GLOSSARY ? screenGlossary() : PICKING ? screenPick() : screenTitle();
     if (MENU_INSPECT) html += inspectHTML(MENU_INSPECT);
@@ -1123,7 +1447,8 @@ function render() {
   $side.style.display = G.screen === 'combat' ? 'flex' : 'none';
   if (G.screen === 'combat') renderSide();
   placeBattleInspect();
-  requestAnimationFrame(placeBattleInspect);
+  placeCoach();
+  requestAnimationFrame(function () { placeBattleInspect(); placeCoach(); });
   const mw = $app.querySelector('.mapwrap');
   if (mw) mw.scrollLeft = 0;   // each act is its own left-to-right map
   flushFx();
@@ -1173,39 +1498,18 @@ function screenTitle() {
   </div>`;
 }
 
-function stageRowHTML(id) {
-  const d = CARDS[id];
-  const kws = (d.keywords || []).map(k => ({ guard: '🛡️ Guard', evasive: '👁️ Evasive', return: '🔁 Return' })[k]).join(' ');
-  return `<div class="stagerow ${d.stage}">
-    <div class="sthead"><span class="stagepill ${d.stage}">${cap(d.stage)}</span> <b>${d.name}</b></div>
-    <div class="stmeta">Cost ${d.cost} &middot; Power ${d.power}${kws ? ' &middot; ' + kws : ''}</div>
-    ${d.evolveFrom ? `<div class="stevo">Evolve from ${CARDS[d.evolveFrom].name} for a cost of <b>${d.evolveCost}</b></div>` : ''}
-    <div class="sttext">${d.text || '<i>No effect</i>'}</div>
-  </div>`;
-}
-
-function sigChips(key) {
-  const n = {};
-  startDeckFor(key).forEach(id => { if (CARDS[id].theme) n[id] = (n[id] || 0) + 1; });
-  return Object.keys(n).map(id => `<span class="chip ${CARDS[id].type}" data-pv="${id}">${CARDS[id].icon} ${CARDS[id].name}${n[id] > 1 ? ' ×' + n[id] : ''}</span>`).join('');
-}
-
 function screenPick() {
   const opts = Object.keys(LINES).map(key => {
-    const L = LINES[key], rookie = CARDS[L.stages[0]];
-    return `<div class="pickcol">
-      <div class="pickhead"><span class="pickicon">${L.icon}</span> ${L.name}</div>
-      <div class="pickblurb">${L.blurb}</div>
-      <button class="pickcard" data-act="${TUTORIAL ? 'tutochoose' : 'choose'}" data-line="${key}">${bigCardHTML(L.stages[0], { size: 'md' })}<span class="pickgo">${TUTORIAL ? 'Practice as ' : 'Choose '}${L.name}</span></button>
-      <div class="ilabel" style="margin:8px 0 2px">Signature cards in your starting deck</div>
-      <div class="chips">${sigChips(key)}</div>
-      <div class="ilabel" style="margin:8px 0 2px">Adds these 3 cards to your deck</div>
-      <div class="stages">${L.stages.map((id, i) => stageRowHTML(id) + (i < L.stages.length - 1 ? '<div class="starrow">▼ evolve</div>' : '')).join('')}</div>
-    </div>`;
+    const L = LINES[key], rookie = L.stages[0];
+    return `<button class="pickhero" data-act="${TUTORIAL ? 'tutochoose' : 'choose'}" data-line="${key}" aria-label="${TUTORIAL ? 'Practice as ' : 'Choose '}${L.name}">
+      <img class="pickart" src="art/${rookie}.jpg" alt="" draggable="false">
+      <span class="pickname">${L.name}</span>
+      <span class="pickstyle">${L.blurb}</span>
+    </button>`;
   }).join('');
   return `<div class="screen pick">
     <h2>${TUTORIAL ? 'Tutorial: choose a champion' : 'Choose your champion'}</h2>
-    ${TUTORIAL ? '<p>A guided battle against the Goblin Warband. The lesson explains memory, summoning, attacking, equipment, evolution and the rest of the rules as you play.</p>' : ''}
+    ${TUTORIAL ? '<p>A guided battle against the Goblin Warband. Follow the glowing card or button, and finish each task before the lesson continues.</p>' : ''}
     <div class="pickrow">${opts}</div>
     ${TUTORIAL ? '<button class="btn ghost" data-act="menu">Back to menu</button>' : ''}
   </div>`;
@@ -1298,9 +1602,7 @@ function screenMap() {
       if (n.type === 'boss') nodes += `<div class="bosslabel ${done ? 'done' : ''}" style="left:${a.x}px;top:${a.y + 52}px">${ENEMIES[n.boss].name}</div>`;
     });
   }
-  const hidden = act < RUN.ACTS - 1
-    ? `<div class="mapfog">Beyond this act, the path is hidden.</div>`
-    : `<div class="mapfog">This is the final act.</div>`;
+  const hidden = `<div class="mapfog">Choose a path indicated by the glowing icons.</div>`;
   return `<div class="mapwrap"><div class="mapcol">
     <div class="actbanner">${ACT_NAMES[act]}</div>
     <div class="map map-lr" style="width:${W}px;height:${H}px"><svg width="${W}" height="${H}">${lines}</svg>${nodes}</div>
@@ -1314,7 +1616,10 @@ function screenCombat() {
   const hand = me.hand.map((inst, i) => {
     const d = CARDS[inst.id];
     const cant = !canPlay(g, 0, i).ok;
-    return handCardHTML(inst, i, `${sel === i ? 'selected' : ''} ${cant || !isMyTurn() ? 'dim' : ''}`);
+    const focus = coachOn() && coachFocusId(coachStep().focus);
+    const glow = focus && inst.id === focus && (!coachStep().needTurn || isMyTurn()) ? ' coachglow' : '';
+    const lock = coachOn() && !coachStep().free && !coachAllowsHand(i) ? ' coachlock' : '';
+    return handCardHTML(inst, i, `${sel === i ? 'selected' : ''} ${cant || !isMyTurn() ? 'dim' : ''}${glow}${lock}`);
   }).join('');
   let hint = '';
   if (isMyTurn()) {
@@ -1328,7 +1633,10 @@ function screenCombat() {
                : 'Drag it onto the field, or click the card again to play it';
     } else if (ui.atk !== null) hint = 'Choose a target: the enemy commander or a suspended enemy champion';
   } else if (g.turn === 1 && !g.over) hint = `${g.sides[1].name} is acting...`;
-  const eHand = Array.from({ length: g.sides[1].hand.length }, () => '<div class="back"></div>').join('');
+  const eHand = g.sides[1].hand.map(inst => {
+    const arriving = ui.holdUids && ui.holdUids[inst.uid] ? ' arriving' : '';
+    return `<div class="back${arriving}" data-uid="${inst.uid}"></div>`;
+  }).join('');
   return `<div class="board">
     <div class="row foe">
       <div class="handbacks">${eHand}</div>
@@ -1494,6 +1802,30 @@ function placeBattleInspect() {
   box.style.top = top + 'px';
 }
 
+// Keep the tutorial lesson beside the memory gauge, clear of the hand and the side panel.
+function placeCoach() {
+  const coach = document.querySelector('.coach');
+  const cells = document.querySelector('.gcells') || document.querySelector('.gauge');
+  if (!coach || !cells) return;
+  const cr = cells.getBoundingClientRect();
+  const side = document.getElementById('side');
+  const sideBox = side && side.offsetParent !== null ? side.getBoundingClientRect() : null;
+  const rightEdge = sideBox && sideBox.width ? sideBox.left : window.innerWidth;
+  const w = coach.offsetWidth, h = coach.offsetHeight, gap = 16;
+  let left = cr.left - gap - w;
+  if (left < 12) {
+    left = cr.right + gap;
+    if (left + w > rightEdge - 12) left = Math.max(12, rightEdge - 12 - w);
+  }
+  let top = Math.round(cr.top + cr.height / 2 - h / 2);
+  const hand = document.querySelector('.handwrap');
+  const floor = hand ? hand.getBoundingClientRect().top - 10 : window.innerHeight - 10;
+  if (top + h > floor) top = floor - h;
+  if (top < 46) top = 46;
+  coach.style.left = Math.round(left) + 'px';
+  coach.style.top = top + 'px';
+}
+
 function inspectHTML(ins) {
   ins = ins || (G && G.inspect);
   if (!ins) return '';
@@ -1583,6 +1915,7 @@ let suppressClick = false;
 
 function canDragHand(hi) {
   if (!G || G.screen !== 'combat' || !isMyTurn() || G.ui.busy || G.modal || G.inspect) return false;
+  if (!coachAllowsHand(hi)) return false;
   const inst = G.g.sides[0].hand[hi];
   if (!inst) return false;
   return canPlay(G.g, 0, hi).ok || evolveTargets(G.g, 0, hi).length > 0;
@@ -1695,6 +2028,7 @@ function finishCardDrag(x, y) {
     if ((!hit || hit.s !== 0) && drag.over && drag.over.s === 0) hit = drag.over;
     if (!hit || hit.s !== 0) return;
     if (evolveTargets(G.g, 0, drag.hi).indexOf(hit.i) >= 0) { doEvolve(drag.hi, hit.i); return; }
+    if (coachOn() && coachStep().wait === 'evolve') return;
     if (!G.g.sides[0].field[hit.i] && canPlay(G.g, 0, drag.hi).ok) doPlay(drag.hi, { s: 0, i: hit.i });
     return;
   }
@@ -1745,7 +2079,7 @@ $app.addEventListener('click', ev => {
     case 'menu': showTitle(); break;
     case 'tutochoose': startTutorial(el.dataset.line); break;
     case 'glosstab': GLOSSARY.tab = el.dataset.tab; MENU_INSPECT = null; render(); break;
-    case 'coachnext': coachAdvance(null); render(); break;
+    case 'coachnext': coachNext(); render(); break;
     case 'coachskip': if (G) G.coach = null; render(); break;
     case 'choose': newRun(el.dataset.line); break;
     case 'restart': if (confirm(G.tutorial ? 'Leave the tutorial?' : 'Abandon this run?')) showTitle(); break;
@@ -1829,6 +2163,6 @@ document.addEventListener('keydown', ev => {
   if (n >= 1 && n <= 9 && G.g.sides[0].hand[n - 1] && !G.modal) clickHand(n - 1);
 });
 
-window.addEventListener('resize', function () { placeBattleInspect(); });
+window.addEventListener('resize', function () { placeBattleInspect(); placeCoach(); });
 
 render();
