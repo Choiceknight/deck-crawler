@@ -76,7 +76,7 @@ const COACH = [
   { title: 'Card icons', demo: 'icons', text: 'Icons sit on the type line.' },
   { title: 'Reading cards', wait: 'inspect', spot: 'minefield', text: 'Click the glowing champion or ally on the field, or right-click any card, to open the zoom window. Hover a card to preview it on the right.' },
   { title: 'Passing', wait: 'pass', needTurn: true, spot: 'pass', text: 'Click the glowing Pass button, or press E, when you are done. The opponent then starts their turn with 3 memory.' },
-  { title: 'The run', text: 'A real run is a map that moves left to right. Each act has fights, elites, campfires, and a boss. Later acts stay hidden until you reach them. At a campfire you can rest to heal, recruit new cards into your deck, or purge a card you no longer want.' },
+  { title: 'The run', text: 'A real run is a map that moves left to right. Each act has fights, elites, campfires, and a boss. Later acts stay hidden until you reach them. Beating fights earns Temporal Essence, which shops accept. At a campfire you can rest to heal, recruit new cards into your deck, or purge a card you no longer want.' },
   { title: 'Your turn', free: true, text: 'That covers the rules. Finish this practice battle, or leave from the menu when you are ready. Good luck.' },
 ];
 function coachStep() { return G && G.coach && COACH[G.coach.step]; }
@@ -243,7 +243,8 @@ function newRun(lineKey) {
     deck: startDeckFor(lineKey).map(mkInst),
     map: genMap(),
     floor: 0, last: null, path: [],
-    g: null, ui: null, reward: null, draft: null, campDraft: null, modal: null, toast: null, pv: null, inspect: null,
+    essence: RUN.START_ESSENCE, trinkets: [], potions: [], nextMemory: 0,
+    g: null, ui: null, reward: null, draft: null, campDraft: null, event: null, shop: null, modal: null, toast: null, pv: null, inspect: null,
   };
   render();
 }
@@ -253,8 +254,8 @@ const isLineCard = inst => CARDS[inst.id].line === G.line;
 
 /* ---------------- Map ---------------- */
 // Map layout, structure and the 4 boss floors come from run.js
-const NODE_ICON = { fight: '⚔️', elite: '👹', rest: '🔥', boss: '🐉' };
-const NODE_NAME = { fight: 'Fight', elite: 'Elite fight', rest: 'Campfire' };
+const NODE_ICON = { fight: '⚔️', elite: '👹', rest: '🔥', event: '❓', shop: '🛒', boss: '🐉' };
+const NODE_NAME = { fight: 'Fight', elite: 'Elite fight', rest: 'Campfire', event: 'Event', shop: 'Shop' };
 const ACT_NAMES = ['Act I · The Troll Mountains', 'Act II · The Whispering Wood', 'Act III · The Crypt of Kings', 'Act IV · The Dragon\'s Peak'];
 function nodeIcon(n) { return n.type === 'boss' ? ENEMIES[n.boss].icon : NODE_ICON[n.type]; }
 function nodeTitle(n) { return n.type === 'boss' ? 'BOSS: ' + ENEMIES[n.boss].name : NODE_NAME[n.type]; }
@@ -262,11 +263,97 @@ function reachable(f, i) {
   if (f !== G.floor) return false;
   return f === 0 || connected(G.map, f - 1, G.last, i);
 }
+function hasTrinket(id) { return G && G.trinkets && G.trinkets.indexOf(id) >= 0; }
+function fightHealAmount() {
+  let n = RUN.FIGHT_HEAL;
+  if (hasTrinket('ribbon')) n -= 4;
+  if (hasTrinket('dull')) n -= 2;
+  if (hasTrinket('hourglass')) n += 3;
+  return Math.max(0, n);
+}
+function restHealAmount() {
+  let n = Math.floor(G.p.maxLife * RUN.REST_PCT);
+  if (hasTrinket('hearth')) n += 10;
+  if (hasTrinket('ashcup')) n -= 8;
+  return Math.max(0, n);
+}
+function victoryEssence(kind) {
+  let n = essenceFor(kind);
+  if (hasTrinket('purse')) n += 4;
+  if (hasTrinket('moth')) n -= 4;
+  return Math.max(0, n);
+}
+function afterBattleTrinkets() {
+  if (hasTrinket('sunbrooch')) G.p.life = Math.min(G.p.maxLife, G.p.life + 6);
+  if (hasTrinket('dewdrop')) G.p.life = Math.min(G.p.maxLife, G.p.life + 3);
+}
+function grantTrinket(id) {
+  if (!id || hasTrinket(id)) return null;
+  if (!G.trinkets) G.trinkets = [];
+  if (G.trinkets.length >= RUN.TRINKET_MAX) return null;
+  G.trinkets.push(id);
+  const t = TRINKETS[id];
+  if (id === 'lionheart') { G.p.maxLife += 8; G.p.life += 8; }
+  if (id === 'oakband') { G.p.maxLife += 5; G.p.life += 5; }
+  if (id === 'cracked') { G.p.maxLife = Math.max(20, G.p.maxLife - 5); G.p.life = Math.min(G.p.life, G.p.maxLife); }
+  if (id === 'bent') { G.p.maxLife = Math.max(20, G.p.maxLife - 4); G.p.life = Math.min(G.p.life, G.p.maxLife); }
+  if (id === 'pebble') { G.p.maxLife = Math.max(20, G.p.maxLife - 3); G.p.life = Math.min(G.p.life, G.p.maxLife); }
+  return t;
+}
+function applyBattleStart() {
+  if (!G || !G.g) return;
+  const g = G.g;
+  let mem = G.nextMemory || 0;
+  if (hasTrinket('memorybead')) mem += 1;
+  if (mem) setMemOf(g, 0, memOf(g, 0) + mem);
+  G.nextMemory = 0;
+  if (hasTrinket('aegis')) g.sides[0].ward = true;
+  if (hasTrinket('travelers')) {
+    g.sides[0].life = Math.min(g.sides[0].maxLife, g.sides[0].life + 4);
+    G.p.life = g.sides[0].life;
+  }
+  if (hasTrinket('lead')) {
+    g.sides[0].life = Math.max(1, g.sides[0].life - 3);
+    G.p.life = g.sides[0].life;
+  }
+  if (hasTrinket('skull')) {
+    g.sides[0].life = Math.max(1, g.sides[0].life - 5);
+    G.p.life = g.sides[0].life;
+  }
+  if (hasTrinket('thorn')) {
+    g.sides[0].life = Math.max(1, g.sides[0].life - 2);
+    G.p.life = g.sides[0].life;
+  }
+}
+function trinketBarHTML() {
+  if (!G || G.tutorial || !G.trinkets || !G.trinkets.length) return '';
+  return `<div class="trinkets">${G.trinkets.map(id => {
+    const t = TRINKETS[id];
+    return `<span class="trinket ${t.kind}" title="${t.name}: ${t.text}">${t.icon}</span>`;
+  }).join('')}</div>`;
+}
+function usePotion(i) {
+  if (!G || G.screen !== 'combat' || !G.g || G.g.over) return;
+  const id = G.potions[i];
+  if (!id) return;
+  const p = POTIONS[id];
+  G.potions.splice(i, 1);
+  if (p.heal) {
+    G.g.sides[0].life = Math.min(G.g.sides[0].maxLife, G.g.sides[0].life + p.heal);
+    G.p.life = G.g.sides[0].life;
+  }
+  if (p.memory) setMemOf(G.g, 0, memOf(G.g, 0) + p.memory);
+  G.modal = 'inventory';
+  showToast(p.name + ': ' + p.text);
+}
+
 function enterNode(f, i) {
   if (!reachable(f, i)) return;
   const type = G.map[f][i].type;
   G.path[f] = i; G.last = i; G.floor++;
   if (type === 'rest') { G.campDraft = null; G.screen = 'rest'; render(); return; }
+  if (type === 'event') { G.event = { data: rollEvent(), done: false, result: '' }; G.screen = 'event'; render(); return; }
+  if (type === 'shop') { G.shop = rollShop(G.line, G.trinkets); G.screen = 'shop'; render(); return; }
   const enc = encounterFor(type, f);
   startBattle(enc.key, type, enc.scale, f);
 }
@@ -278,6 +365,7 @@ function startBattle(enemyKey, kind, scale, floor) {
   const elife = Math.round(e.life * (scale || 1));
   const ecfg = { name: e.name, icon: e.icon, life: elife, maxLife: elife, aggr: e.aggr, deck: e.deck.map(mkInst) };
   G.g = newGame(pcfg, ecfg);
+  applyBattleStart();
   G.ui = { kind, f: floor, sel: null, atk: null, busy: true, prompt: null, enemyKey, last: null, holdUids: null };
   G.screen = 'combat';
   G.modal = null;
@@ -358,21 +446,26 @@ async function checkBattleEnd() {
   if (G.tutorial) { G.screen = 'victory'; render(); return; }
   const kind = G.ui.kind;
   if (kind === 'boss') {
+    G.essence += victoryEssence('boss');
+    afterBattleTrinkets();
     if (G.ui.f >= RUN.FLOORS - 1) { G.screen = 'victory'; render(); return; }   // the final boss
     const name = ENEMIES[G.ui.enemyKey].name;
     G.p.maxLife += RUN.BOSS_MAXLIFE;
     G.p.life = Math.min(G.p.maxLife, G.p.life + Math.round(G.p.maxLife * RUN.BOSS_HEAL_PCT));
     G.draft = { kind: 'boss', picked: [], cards: rollDraft(G.line, 'boss'),
-      title: name + ' is defeated!', note: 'Boss spoils: +' + RUN.BOSS_MAXLIFE + ' max life and a heal. Choose up to ' + RUN.DRAFT_PICKS + ' cards to add to your deck.' };
+      title: name + ' is defeated!', note: 'Boss spoils: +' + RUN.BOSS_MAXLIFE + ' max life, a heal, and ' + victoryEssence('boss') + ' Temporal Essence. Choose up to ' + RUN.DRAFT_PICKS + ' cards to add to your deck.' };
     G.screen = 'draft';
     render();
     return;
   }
   const elite = kind === 'elite';
+  const gained = victoryEssence(elite ? 'elite' : 'fight');
+  G.essence += gained;
   if (elite) { G.p.maxLife += RUN.ELITE_MAXLIFE; G.p.life += RUN.ELITE_MAXLIFE; }
-  else G.p.life = Math.min(G.p.maxLife, G.p.life + RUN.FIGHT_HEAL);
+  else G.p.life = Math.min(G.p.maxLife, G.p.life + fightHealAmount());
+  afterBattleTrinkets();
   G.reward = { cards: rollReward(G.line, elite), elite,
-    note: elite ? 'Elite defeated! +' + RUN.ELITE_MAXLIFE + ' max life.' : 'Victory! Recovered ' + RUN.FIGHT_HEAL + ' life.' };
+    note: (elite ? 'Elite defeated! +' + RUN.ELITE_MAXLIFE + ' max life.' : 'Victory! Recovered ' + fightHealAmount() + ' life.') + ' Gained ' + gained + ' Temporal Essence.' };
   G.screen = 'reward';
   render();
 }
@@ -1349,7 +1442,9 @@ function topbar() {
     <div class="stat">❤️ ${G.p.life}/${G.p.maxLife}</div>
     <div class="stat">📍 ${where}${G.tutorial ? '' : ` <span class="dimtxt">of ${RUN.FLOORS}</span>`}</div>
     <div class="stat">🃏 ${G.deck.length} cards</div>
+    ${G.tutorial ? '' : `<div class="stat" title="Temporal Essence">💠 ${G.essence || 0}</div>`}
     <div class="stat" title="Your evolution line">${LINES[G.line].icon} ${LINES[G.line].name} line</div>
+    ${trinketBarHTML()}
     <div class="sp"></div>
     <button class="link" data-act="viewdeck">View deck</button>
     <button class="link" data-act="restart">Restart</button>
@@ -1357,9 +1452,29 @@ function topbar() {
 }
 
 /* ---------------- Screens ---------------- */
-// Keep every name box the same size: shrink the font until a long name fits on one line.
+function cardSizeKey(el) {
+  const card = el.closest('.card');
+  if (!card) return 'other';
+  const hit = card.className.match(/sz-\w+/);
+  return hit ? hit[0] : 'other';
+}
+function unifyFont(els) {
+  const groups = {};
+  els.forEach(el => {
+    const key = cardSizeKey(el);
+    const size = parseFloat(el.style.fontSize || getComputedStyle(el).fontSize);
+    if (!groups[key] || size < groups[key]) groups[key] = size;
+  });
+  els.forEach(el => {
+    const size = groups[cardSizeKey(el)];
+    if (size) el.style.fontSize = size + 'px';
+  });
+}
+// Shrink each name and rules box until the words fit, then use one shared size for matching cards.
 function fitCardNames(root) {
-  (root || document).querySelectorAll('.c-name').forEach(el => {
+  root = root || document;
+  const names = root.querySelectorAll('.c-name');
+  names.forEach(el => {
     el.style.fontSize = '';
     let size = parseFloat(getComputedStyle(el).fontSize);
     const field = !!el.closest('.sz-field');
@@ -1369,7 +1484,9 @@ function fitCardNames(root) {
       el.style.fontSize = size + 'px';
     }
   });
-  (root || document).querySelectorAll('.c-text').forEach(el => {
+  unifyFont(names);
+  const texts = root.querySelectorAll('.c-text');
+  texts.forEach(el => {
     el.style.fontSize = '';
     let size = parseFloat(getComputedStyle(el).fontSize);
     const min = Math.max(7, size * 0.7);
@@ -1378,6 +1495,21 @@ function fitCardNames(root) {
       el.style.fontSize = size + 'px';
     }
   });
+  unifyFont(texts);
+  const blurbs = root.querySelectorAll('.shoptrinket span');
+  let blurbMin = 0;
+  blurbs.forEach(el => {
+    el.style.fontSize = '';
+    let size = parseFloat(getComputedStyle(el).fontSize);
+    const min = Math.max(9, size * 0.72);
+    while (el.scrollHeight > el.clientHeight + 1 && size > min) {
+      size -= 0.3;
+      el.style.fontSize = size + 'px';
+    }
+    size = parseFloat(el.style.fontSize || getComputedStyle(el).fontSize);
+    if (!blurbMin || size < blurbMin) blurbMin = size;
+  });
+  if (blurbMin) blurbs.forEach(el => { el.style.fontSize = blurbMin + 'px'; });
 }
 
 function hideChipPop() {
@@ -1432,6 +1564,8 @@ function render() {
     case 'combat': html = topbar() + screenCombat(); break;
     case 'reward': html = topbar() + screenReward(); break;
     case 'rest': html = topbar() + screenRest(); break;
+    case 'event': html = topbar() + screenEvent(); break;
+    case 'shop': html = topbar() + screenShop(); break;
     case 'draft': html = topbar() + screenDraft(); break;
     case 'purge': html = topbar() + screenPurge(); break;
     case 'dead': html = screenEnd(false); break;
@@ -1448,7 +1582,8 @@ function render() {
   if (G.screen === 'combat') renderSide();
   placeBattleInspect();
   placeCoach();
-  requestAnimationFrame(function () { placeBattleInspect(); placeCoach(); });
+  placeInventory();
+  requestAnimationFrame(function () { placeBattleInspect(); placeCoach(); placeInventory(); });
   const mw = $app.querySelector('.mapwrap');
   if (mw) mw.scrollLeft = 0;   // each act is its own left-to-right map
   flushFx();
@@ -1638,6 +1773,7 @@ function screenCombat() {
     return `<div class="back${arriving}" data-uid="${inst.uid}"></div>`;
   }).join('');
   return `<div class="board">
+    ${G.tutorial ? '' : '<button class="invbtn" data-act="inventory">🎒 Inventory</button>'}
     <div class="row foe">
       <div class="handbacks">${eHand}</div>
       ${commanderHTML(1)}
@@ -1665,8 +1801,88 @@ function screenReward() {
   </div>`;
 }
 
+function screenEvent() {
+  const ev = G.event, d = ev.data;
+  if (ev.done) {
+    return `<div class="screen">
+      <div class="big-emoji">${d.icon}</div>
+      <h2>${d.title}</h2>
+      <p>${ev.result}</p>
+      <button class="btn big" data-act="eventleave">Continue</button>
+    </div>`;
+  }
+  return `<div class="screen">
+    <div class="big-emoji">${d.icon}</div>
+    <h2>${d.title}</h2>
+    <p>${d.text}</p>
+    <div class="row">${d.choices.map((c, i) => `<button class="choice" data-act="eventpick" data-i="${i}"><b>${c.label}</b><span>${c.hint}</span></button>`).join('')}</div>
+  </div>`;
+}
+function resolveEvent(i) {
+  const choice = G.event.data.choices[i];
+  if (!choice) return;
+  const bits = [];
+  if (choice.heal) { G.p.life = Math.min(G.p.maxLife, G.p.life + choice.heal); bits.push('You recover ' + choice.heal + ' life.'); }
+  if (choice.life) {
+    G.p.life = Math.max(1, G.p.life + choice.life);
+    bits.push(choice.life < 0 ? 'You lose ' + (-choice.life) + ' life.' : 'You gain ' + choice.life + ' life.');
+  }
+  if (choice.essence) { G.essence += choice.essence; bits.push('You gain ' + choice.essence + ' Temporal Essence.'); }
+  if (choice.trinket) {
+    const prefer = Math.random() < 0.55 ? 'good' : 'bad';
+    const id = rollTrinket(G.trinkets, prefer) || rollTrinket(G.trinkets);
+    const t = grantTrinket(id);
+    bits.push(t ? 'You receive ' + t.name + '. ' + t.text : (G.trinkets.length >= RUN.TRINKET_MAX ? 'Your trinket slots are full. You gain 10 Temporal Essence instead.' : 'You already carry every trinket you can find. You gain 10 Temporal Essence instead.'));
+    if (!t) G.essence += 10;
+  }
+  if (!bits.length) bits.push('You leave the moment behind and continue on.');
+  G.event.done = true;
+  G.event.result = bits.join(' ');
+  render();
+}
+function screenShop() {
+  const s = G.shop;
+  const cards = s.cards.map((c, i) => `<div class="shopitem ${c.sold ? 'sold' : ''}">
+    ${cardHTML(c.id, { size: 'shop', cls: 'hc', attrs: `data-pv="${c.id}"` })}
+    <button class="btn" data-act="buycard" data-i="${i}" ${c.sold || G.essence < c.price ? 'disabled' : ''}>${c.sold ? 'Sold' : c.price + ' Essence'}</button>
+  </div>`).join('');
+  const trinkets = s.trinkets.map((c, i) => {
+    const t = TRINKETS[c.id];
+    return `<div class="shopitem ${c.sold ? 'sold' : ''}">
+      <div class="shoptrinket"><div class="big-emoji">${t.icon}</div><b>${t.name}</b><span>${t.text}</span></div>
+      <button class="btn" data-act="buytrinket" data-i="${i}" ${c.sold || G.essence < c.price || hasTrinket(c.id) || G.trinkets.length >= RUN.TRINKET_MAX ? 'disabled' : ''}>${c.sold || hasTrinket(c.id) ? 'Sold' : c.price + ' Essence'}</button>
+    </div>`;
+  }).join('') || '<p>No trinkets left that you do not already carry.</p>';
+  const potions = s.potions.map((c, i) => {
+    const p = POTIONS[c.id];
+    const full = G.potions.length >= RUN.POTION_MAX;
+    return `<div class="shopitem ${c.sold ? 'sold' : ''}">
+      <div class="shoptrinket"><div class="big-emoji">${p.icon}</div><b>${p.name}</b><span>${p.text}</span></div>
+      <button class="btn" data-act="buypotion" data-i="${i}" ${c.sold || G.essence < c.price || full ? 'disabled' : ''}>${c.sold ? 'Sold' : c.price + ' Essence'}</button>
+    </div>`;
+  }).join('');
+  return `<div class="screen shop">
+    <h2>Traveling Shop</h2>
+    <p>Spend Temporal Essence on cards, trinkets, and potions.</p>
+    <div class="shopessence"><span class="shopessence-icon">💠</span><span>${G.essence} Temporal Essence</span></div>
+    <h3>Cards</h3>
+    <div class="row shoprow">${cards}</div>
+    <div class="shopbottom">
+      <div class="shopgroup">
+        <h3>Trinkets</h3>
+        <div class="row shoprow">${trinkets}</div>
+      </div>
+      <div class="shopgroup">
+        <h3>Potions</h3>
+        <div class="row shoprow">${potions}</div>
+      </div>
+    </div>
+    <button class="btn" data-act="shopleave">Leave shop</button>
+  </div>`;
+}
+
 function screenRest() {
-  const amt = Math.floor(G.p.maxLife * RUN.REST_PCT);
+  const amt = restHealAmount();
   return `<div class="screen">
     <div class="big-emoji">🔥</div>
     <h2>Campfire</h2>
@@ -1715,8 +1931,58 @@ function screenEnd(win) {
   </div>`;
 }
 
+function inventoryHTML() {
+  const held = G.trinkets || [];
+  let trinkets = '';
+  for (let i = 0; i < RUN.TRINKET_MAX; i++) {
+    const id = held[i];
+    if (!id) { trinkets += '<div class="invtrinket empty"></div>'; continue; }
+    const t = TRINKETS[id];
+    trinkets += `<button type="button" class="invtrinket ${t.kind}" data-invpv="trinket:${id}"><span>${t.icon}</span><b>${t.name}</b></button>`;
+  }
+  const carried = G.potions || [];
+  let potions = '';
+  for (let i = 0; i < RUN.POTION_MAX; i++) {
+    const id = carried[i];
+    if (!id) { potions += '<div class="invitem empty"></div>'; continue; }
+    const p = POTIONS[id];
+    potions += `<div class="invitem" data-invpv="potion:${id}"><div class="big-emoji">${p.icon}</div><b>${p.name}</b><button class="btn" data-act="drink" data-i="${i}">Use</button></div>`;
+  }
+  return `<div class="modal inventory">
+    <div class="invbox">
+      <h2>Inventory</h2>
+      <div class="invbody">
+        <p>💠 ${G.essence || 0} Temporal Essence</p>
+        <h3>Trinkets</h3>
+        <div class="invgrid">${trinkets}</div>
+        <h3>Usable items</h3>
+        <div class="invrow">${potions}</div>
+      </div>
+      <div class="invpreview" id="invpreview" hidden></div>
+      <button class="btn" data-act="closeinventory">Close</button>
+    </div>
+  </div>`;
+}
+function hideInvPreview() {
+  const box = document.getElementById('invpreview');
+  if (box) { box.hidden = true; box.innerHTML = ''; }
+}
+function showInvPreview(token) {
+  const box = document.getElementById('invpreview');
+  if (!box || !token) return;
+  const parts = token.split(':');
+  const kind = parts[0], id = parts[1];
+  const item = kind === 'potion' ? POTIONS[id] : TRINKETS[id];
+  if (!item) return;
+  const tag = kind === 'potion' ? 'Potion' : (item.kind === 'bad' ? 'Burden' : 'Trinket');
+  box.innerHTML = `<div class="big-emoji">${item.icon}</div><b>${item.name}</b><i>${tag}</i><span>${item.text}</span>`;
+  box.className = 'invpreview' + (item.kind ? ' ' + item.kind : '');
+  box.hidden = false;
+}
+
 function modalHTML() {
   const m = G.modal;
+  if (m === 'inventory') return inventoryHTML();
   let cards = [], title = '';
   if (m === 'deck') { cards = G.deck.slice(); title = 'Your Deck'; }
   else if (G.g && m.startsWith('void')) {
@@ -1776,6 +2042,23 @@ function showPV(id, equips, pw) {
 }
 
 // Keep the battle inspect box beside that side's deck and void, on any screen size.
+function placeInventory() {
+  if (!G || G.modal !== 'inventory') return;
+  const box = document.querySelector('.modal.inventory .invbox');
+  const board = document.querySelector('.board');
+  if (!box || !board) return;
+  const br = board.getBoundingClientRect();
+  const w = box.offsetWidth, h = box.offsetHeight;
+  let left = br.left + (br.width - w) / 2;
+  let top = br.top + (br.height - h) / 2;
+  if (left < 8) left = 8;
+  if (top < 8) top = 8;
+  if (left + w > window.innerWidth - 8) left = Math.max(8, window.innerWidth - 8 - w);
+  if (top + h > window.innerHeight - 8) top = Math.max(8, window.innerHeight - 8 - h);
+  box.style.left = Math.round(left) + 'px';
+  box.style.top = Math.round(top) + 'px';
+}
+
 function placeBattleInspect() {
   if (!G || G.screen !== 'combat' || !G.inspect) return;
   const box = document.querySelector('.modal.inspect:not(.gloss) .ibody');
@@ -1895,6 +2178,8 @@ function effectLines(d) {
 }
 
 document.addEventListener('mouseover', ev => {
+  const inv = ev.target.closest('[data-invpv]');
+  if (inv) { showInvPreview(inv.dataset.invpv); return; }
   const chip = ev.target.closest('.chip[data-pv]');
   if (chip) { showChipPop(chip); return; }
   const el = ev.target.closest('[data-pv]');
@@ -1903,6 +2188,11 @@ document.addEventListener('mouseover', ev => {
   showPV(parts[0], parts[1] ? parts[1].split(',') : [], parts[2]);
 });
 document.addEventListener('mouseout', ev => {
+  const inv = ev.target.closest && ev.target.closest('[data-invpv]');
+  if (inv) {
+    if (ev.relatedTarget && inv.contains(ev.relatedTarget)) return;
+    hideInvPreview();
+  }
   const chip = ev.target.closest && ev.target.closest('.chip[data-pv]');
   if (!chip) return;
   if (ev.relatedTarget && chip.contains(ev.relatedTarget)) return;
@@ -2090,6 +2380,8 @@ $app.addEventListener('click', ev => {
     case 'pass': passTurn(); break;
     case 'void': G.modal = 'void' + el.dataset.s; render(); break;
     case 'viewdeck': G.modal = 'deck'; render(); break;
+    case 'inventory': G.modal = 'inventory'; render(); break;
+    case 'closeinventory': G.modal = null; render(); break;
     case 'closemodal': G.modal = null; render(); break;
     case 'noop': break;
     case 'closeinspect': if (G) G.inspect = null; MENU_INSPECT = null; render(); break;
@@ -2099,7 +2391,31 @@ $app.addEventListener('click', ev => {
     }
     case 'take': G.deck.push(mkInst(el.dataset.id)); G.reward = null; G.screen = 'map'; render(); break;
     case 'skip': G.reward = null; G.screen = 'map'; render(); break;
-    case 'rest': G.p.life = Math.min(G.p.maxLife, G.p.life + Math.floor(G.p.maxLife * RUN.REST_PCT)); G.screen = 'map'; render(); break;
+    case 'rest': G.p.life = Math.min(G.p.maxLife, G.p.life + restHealAmount()); G.screen = 'map'; render(); break;
+    case 'eventpick': resolveEvent(+el.dataset.i); break;
+    case 'eventleave': G.event = null; G.screen = 'map'; render(); break;
+    case 'shopleave': G.shop = null; G.screen = 'map'; render(); break;
+    case 'drink': usePotion(+el.dataset.i); break;
+    case 'buycard': {
+      const item = G.shop.cards[+el.dataset.i];
+      if (!item || item.sold) break;
+      if (G.essence < item.price) { showToast('Not enough Temporal Essence'); break; }
+      G.essence -= item.price; item.sold = true; G.deck.push(mkInst(item.id)); render(); break;
+    }
+    case 'buytrinket': {
+      const item = G.shop.trinkets[+el.dataset.i];
+      if (!item || item.sold || hasTrinket(item.id) || TRINKETS[item.id].kind !== 'good') break;
+      if (G.trinkets.length >= RUN.TRINKET_MAX) { showToast('You can carry only ' + RUN.TRINKET_MAX + ' trinkets'); break; }
+      if (G.essence < item.price) { showToast('Not enough Temporal Essence'); break; }
+      G.essence -= item.price; item.sold = true; grantTrinket(item.id); render(); break;
+    }
+    case 'buypotion': {
+      const item = G.shop.potions[+el.dataset.i];
+      if (!item || item.sold) break;
+      if (G.potions.length >= RUN.POTION_MAX) { showToast('You can carry only ' + RUN.POTION_MAX + ' potions'); break; }
+      if (G.essence < item.price) { showToast('Not enough Temporal Essence'); break; }
+      G.essence -= item.price; item.sold = true; G.potions.push(item.id); render(); break;
+    }
     case 'recruit':
       if (!G.campDraft) G.campDraft = { kind: 'camp', picked: [], cards: rollDraft(G.line, 'camp') };   // kept so leaving and coming back can't reroll it
       G.draft = G.campDraft; G.screen = 'draft'; render(); break;
@@ -2163,6 +2479,6 @@ document.addEventListener('keydown', ev => {
   if (n >= 1 && n <= 9 && G.g.sides[0].hand[n - 1] && !G.modal) clickHand(n - 1);
 });
 
-window.addEventListener('resize', function () { placeBattleInspect(); placeCoach(); });
+window.addEventListener('resize', function () { placeBattleInspect(); placeCoach(); placeInventory(); });
 
 render();

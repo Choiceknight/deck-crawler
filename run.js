@@ -3,15 +3,17 @@
 /* =========================================================
    Run structure + card pools. No DOM: shared by ui.js and sim.js.
 
-   The map is 4 acts. Every act is 4 floors:
+   The map is 4 acts. Every act is 5 floors:
        floor 1  fights (elites from act 3 on)
-       floor 2  fights / elites (from act 2); Acts 3 and 4 sometimes add a second campfire here
-       floor 3  one campfire before the boss, plus fights
-       floor 4  the act's BOSS (single node)
+       floor 2  fights / elites (from act 2)
+       floor 3  another fight tier
+       floor 4  one campfire before the boss, plus fights
+       floor 5  the act's BOSS (single node)
+   Events and shops replace a fight on some paths. Acts 3 and 4 sometimes add a second campfire.
    So a run always contains 4 boss fights (BOSS_ORDER in cards.js), the last one being the final boss.
    ========================================================= */
 
-var RUN = { ACTS: 4, PER_ACT: 4 };
+var RUN = { ACTS: 4, PER_ACT: 5 };
 RUN.FLOORS = RUN.ACTS * RUN.PER_ACT;
 RUN.DRAFT_SIZE = 5;      // campfire "Recruit": see 5 cards...
 RUN.DRAFT_PICKS = 2;     // ...and keep up to 2
@@ -23,6 +25,12 @@ RUN.BOSS_MAXLIFE = 8;        // max life gained for beating a boss (plus a 40% h
 RUN.BOSS_HEAL_PCT = 0.4;
 RUN.ACT_LIFE_SCALE = 0.08;   // regular enemies get +8% life per act
 RUN.ACT1_LIFE_SCALE = 0.85;  // act 1 enemies (fights and the boss) have 15% less life so those fights end sooner
+RUN.START_ESSENCE = 45;
+RUN.FIGHT_ESSENCE = 14;
+RUN.ELITE_ESSENCE = 24;
+RUN.BOSS_ESSENCE = 36;
+RUN.POTION_MAX = 3;
+RUN.TRINKET_MAX = 6;
 
 function rpick(a) { return a[Math.floor(Math.random() * a.length)]; }
 function actOf(f) { return Math.floor(f / RUN.PER_ACT); }
@@ -31,31 +39,56 @@ function isBossFloor(f) { return f % RUN.PER_ACT === RUN.PER_ACT - 1; }
 function genMap() {
   var floors = [];
   for (var act = 0; act < RUN.ACTS; act++) {
-    var rows = [[], [], []];
+    var rows = [[], [], [], []];
     var i, r;
     // Opening floor: fights, with elites from act 3.
     for (i = 0; i < 3; i++) rows[0].push({ type: act >= 2 && Math.random() < 0.25 ? 'elite' : 'fight' });
-    // Middle floor: fights and elites. Acts 3 and 4 may add their extra campfire here.
+    // Middle floors: fights and elites.
     for (i = 0; i < 3; i++) {
       r = Math.random();
       rows[1].push({ type: r < 0.55 || act === 0 ? 'fight' : 'elite' });
     }
+    for (i = 0; i < 3; i++) {
+      r = Math.random();
+      rows[2].push({ type: r < 0.5 || act < 2 ? 'fight' : 'elite' });
+    }
     // Floor before the boss. The act's campfire sits in the middle, which every path can reach.
-    for (i = 0; i < 3; i++) rows[2].push({ type: 'fight' });
-    rows[2][1].type = 'rest';
+    for (i = 0; i < 3; i++) rows[3].push({ type: 'fight' });
+    rows[3][1].type = 'rest';
     // Acts 3 and 4 have a 50% chance of one extra campfire, never on the opening floor.
     if (act >= 2 && Math.random() < 0.5) {
       var slots = [];
       for (i = 0; i < 3; i++) {
         slots.push([1, i]);
-        if (rows[2][i].type !== 'rest') slots.push([2, i]);
+        slots.push([2, i]);
+        if (rows[3][i].type !== 'rest') slots.push([3, i]);
       }
       var extra = rpick(slots);
       rows[extra[0]][extra[1]].type = 'rest';
     }
-    floors.push(rows[0], rows[1], rows[2], [{ type: 'boss', boss: BOSS_ORDER[act] }]);
+    placeActStops(rows);
+    floors.push(rows[0], rows[1], rows[2], rows[3], [{ type: 'boss', boss: BOSS_ORDER[act] }]);
   }
   return floors;
+}
+
+// Events and shops replace fight nodes. Each act gets one or two of these stops.
+function placeActStops(rows) {
+  var spots = [], f, i;
+  for (f = 1; f < rows.length; f++) {
+    for (i = 0; i < rows[f].length; i++) {
+      if (rows[f][i].type === 'fight' || rows[f][i].type === 'elite') spots.push([f, i]);
+    }
+  }
+  for (i = spots.length - 1; i > 0; i--) {
+    var j = Math.floor(Math.random() * (i + 1)), t = spots[i];
+    spots[i] = spots[j]; spots[j] = t;
+  }
+  var count = Math.random() < 0.5 ? 1 : 2;
+  var kinds = count === 2 ? (Math.random() < 0.5 ? ['event', 'shop'] : ['shop', 'event']) : [Math.random() < 0.5 ? 'event' : 'shop'];
+  for (i = 0; i < kinds.length && i < spots.length; i++) {
+    rows[spots[i][0]][spots[i][1]] = { type: kinds[i] };
+  }
 }
 
 // Is there a path from node i on floor f to node j on floor f+1?
@@ -141,4 +174,120 @@ function rollDraft(lineKey, kind) {
     var j = Math.floor(Math.random() * (i + 1)), t = out[i]; out[i] = out[j]; out[j] = t;
   }
   return out;
+}
+
+/* ---------------- Trinkets, potions, events, shops ----------------
+   Trinkets stay with the commander for the rest of the run.
+   Some help, some hinder slightly. */
+var TRINKETS = {
+  lionheart: { name: 'Lionheart Pendant', icon: '❤️', kind: 'good', price: 52, text: '+8 maximum life.' },
+  sunbrooch: { name: 'Sunlit Brooch', icon: '🌟', kind: 'good', price: 48, text: 'Heal 6 life after each battle.' },
+  memorybead: { name: 'Memory Bead', icon: '🔵', kind: 'good', price: 50, text: 'Start each battle with 1 memory.' },
+  aegis: { name: 'Aegis Token', icon: '🛡️', kind: 'good', price: 56, text: 'Your commander is immune during the enemy\'s first turn of each battle.' },
+  travelers: { name: 'Traveler\'s Mug', icon: '🍺', kind: 'good', price: 42, text: 'Heal 4 life at the start of each battle.' },
+  cracked: { name: 'Cracked Idol', icon: '🗿', kind: 'bad', price: 18, text: '-5 maximum life.' },
+  lead: { name: 'Lead Weight', icon: '⚓', kind: 'bad', price: 16, text: 'Lose 3 life at the start of each battle.' },
+  ribbon: { name: 'Faded Ribbon', icon: '🎗️', kind: 'bad', price: 14, text: 'Recover 4 less life after fights.' },
+  skull: { name: 'Whispering Skull', icon: '💀', kind: 'bad', price: 16, text: 'Start each battle with 5 less life.' },
+  bent: { name: 'Bent Coin', icon: '🪙', kind: 'bad', price: 12, text: '-4 maximum life.' },
+  oakband: { name: 'Oak Band', icon: '🌳', kind: 'good', price: 40, text: '+5 maximum life.' },
+  dewdrop: { name: 'Morning Dew', icon: '💦', kind: 'good', price: 38, text: 'Heal 3 life after each battle.' },
+  hourglass: { name: 'Brass Hourglass', icon: '⌛', kind: 'good', price: 44, text: 'Recover 3 extra life after fights.' },
+  purse: { name: 'Silk Purse', icon: '👝', kind: 'good', price: 46, text: 'Gain 4 extra Temporal Essence after victories.' },
+  hearth: { name: 'Hearth Charm', icon: '🔥', kind: 'good', price: 42, text: 'Campfire Rest heals 10 extra life.' },
+  thorn: { name: 'Thorn Ring', icon: '🌹', kind: 'bad', price: 14, text: 'Lose 2 life at the start of each battle.' },
+  dull: { name: 'Dull Charm', icon: '🪨', kind: 'bad', price: 13, text: 'Recover 2 less life after fights.' },
+  moth: { name: 'Moth-eaten Purse', icon: '🕸️', kind: 'bad', price: 12, text: 'Gain 4 less Temporal Essence after victories.' },
+  ashcup: { name: 'Ashen Cup', icon: '☕', kind: 'bad', price: 13, text: 'Campfire Rest heals 8 less life.' },
+  pebble: { name: 'Heavy Pebble', icon: '🌑', kind: 'bad', price: 11, text: '-3 maximum life.' },
+};
+
+var POTIONS = {
+  minor: { name: 'Minor Healing Potion', icon: '🧪', price: 16, heal: 10, text: 'Restore 10 life.' },
+  greater: { name: 'Greater Healing Potion', icon: '⚗️', price: 28, heal: 18, text: 'Restore 18 life.' },
+  focus: { name: 'Focus Draught', icon: '💧', price: 22, memory: 2, text: 'Gain 2 memory this battle.' },
+};
+
+var EVENTS = [
+  { id: 'shrine', title: 'Mossy Shrine', icon: '🛕',
+    text: 'A quiet shrine holds a charm on a stone shelf. Taking it could strengthen your commander, or weigh on them.',
+    choices: [
+      { id: 'take', label: 'Take the charm', hint: 'Receive a trinket.', trinket: true },
+      { id: 'leave', label: 'Leave it', hint: 'Walk away with nothing changed.' },
+    ] },
+  { id: 'well', title: 'Cursed Well', icon: '🕳️',
+    text: 'The water shines, but the air around the well feels wrong. A drink might restore you, or leave a burden behind.',
+    choices: [
+      { id: 'drink', label: 'Drink', hint: 'Heal 8 life, and receive a trinket.', heal: 8, trinket: true },
+      { id: 'leave', label: 'Keep walking', hint: 'Leave the well alone.' },
+    ] },
+  { id: 'pack', title: 'Forgotten Pack', icon: '🎒',
+    text: 'A traveler\'s pack sits beside the path. Something inside ticks softly.',
+    choices: [
+      { id: 'open', label: 'Open the pack', hint: 'Receive a trinket.', trinket: true },
+      { id: 'essence', label: 'Search for Essence', hint: 'Take 12 Temporal Essence and leave the rest.', essence: 12 },
+    ] },
+  { id: 'wanderer', title: 'Hooded Wanderer', icon: '🧙',
+    text: 'A wanderer offers a trade: a charm from their cloak, or a pouch of Temporal Essence.',
+    choices: [
+      { id: 'charm', label: 'Accept the charm', hint: 'Receive a trinket.', trinket: true },
+      { id: 'pay', label: 'Take the pouch', hint: 'Gain 16 Temporal Essence.', essence: 16 },
+    ] },
+  { id: 'altar', title: 'Cracked Altar', icon: '🕯️',
+    text: 'Old wax and a small relic sit on the altar. The relic hums when you step closer.',
+    choices: [
+      { id: 'relic', label: 'Take the relic', hint: 'Receive a trinket. Lose 4 life.', life: -4, trinket: true },
+      { id: 'pray', label: 'Pray and leave', hint: 'Heal 6 life.', heal: 6 },
+    ] },
+  { id: 'cache', title: 'Hidden Cache', icon: '📦',
+    text: 'Loose stones hide a cache. One wrapped bundle feels heavier than the others.',
+    choices: [
+      { id: 'bundle', label: 'Take the bundle', hint: 'Receive a trinket.', trinket: true },
+      { id: 'skip', label: 'Leave the cache', hint: 'Continue on.' },
+    ] },
+];
+
+function essenceFor(kind) {
+  if (kind === 'boss') return RUN.BOSS_ESSENCE;
+  if (kind === 'elite') return RUN.ELITE_ESSENCE;
+  return RUN.FIGHT_ESSENCE;
+}
+
+function cardPrice(id) {
+  var r = CARDS[id] && CARDS[id].rarity;
+  if (r === 'rare') return 55;
+  if (r === 'uncommon') return 36;
+  return 22;
+}
+
+function ownedTrinket(list, id) { return list && list.indexOf(id) >= 0; }
+
+function rollTrinket(owned, prefer) {
+  var ids = Object.keys(TRINKETS).filter(function (id) { return !ownedTrinket(owned, id); });
+  if (prefer) {
+    var pref = ids.filter(function (id) { return TRINKETS[id].kind === prefer; });
+    if (pref.length) ids = pref;
+  }
+  return ids.length ? rpick(ids) : null;
+}
+
+function rollEvent() { return rpick(EVENTS); }
+
+function rollShop(lineKey, owned) {
+  var pool = genericPool(lineKey), cards = [];
+  while (cards.length < 3) {
+    var id = rollOne(pool, RARITY_WEIGHTS.camp, cards.map(function (c) { return c.id; }));
+    if (!id) break;
+    cards.push({ id: id, price: cardPrice(id), sold: false });
+  }
+  var trinkets = [];
+  var goods = Object.keys(TRINKETS).filter(function (id) { return TRINKETS[id].kind === 'good' && !ownedTrinket(owned, id); });
+  while (trinkets.length < 2 && goods.length) {
+    var pickId = goods.splice(Math.floor(Math.random() * goods.length), 1)[0];
+    trinkets.push({ id: pickId, price: TRINKETS[pickId].price, sold: false });
+  }
+  var potions = ['minor', 'greater', 'focus'].map(function (id) {
+    return { id: id, price: POTIONS[id].price, sold: false };
+  });
+  return { cards: cards, trinkets: trinkets, potions: potions };
 }

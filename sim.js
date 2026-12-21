@@ -61,6 +61,7 @@ if (mode === 'run') {
           else { const d = rollDraft(line, 'camp'); const picks = SMART ? bestPicks(d, RUN.DRAFT_PICKS, 2) : d.slice().sort(() => Math.random() - 0.5).slice(0, RUN.DRAFT_PICKS); deck = deck.concat(picks); }
           continue;
         }
+        if (node.type === 'event' || node.type === 'shop') continue;
         const enc = encounterFor(node.type, f);
         const g = runGame(playerCfg(deck, life, maxLife), enemyCfg(enc.key, enc.scale));
         const act = actOf(f);
