@@ -114,7 +114,7 @@ function genericPool(lineKey) {
   startDeckFor(lineKey).forEach(function (id) { have[id] = true; });
   return Object.keys(CARDS).filter(function (id) {
     var d = CARDS[id];
-    return !d.enemyOnly && !d.lineCard && !d.theme && !have[id];
+    return !d.enemyOnly && !d.lineCard && !d.theme && !d.lineReward && !have[id];
   });
 }
 
@@ -156,10 +156,23 @@ function rollReward(lineKey, elite) {
   return out;
 }
 
-// Campfire "Recruit" / boss reward: 5 cards, keep up to 2. Always includes at least one
-// champion, one spell and one piece of equipment, the rest are random.
+function bossPool(lineKey) {
+  return genericPool(lineKey).concat(lineRewardPool(lineKey));
+}
+
+// Campfire "Recruit": generic obtainable cards.
+// Boss reward: mix of the generic obtainable pool and the chosen champion's extra cards.
+// 5 cards, keep up to 2. Always includes at least one champion, one spell and one piece of equipment.
 function rollDraft(lineKey, kind) {
-  var pool = genericPool(lineKey), w = RARITY_WEIGHTS[kind || 'camp'], out = [];
+  var pool = kind === 'boss' ? bossPool(lineKey) : genericPool(lineKey), w = RARITY_WEIGHTS[kind || 'camp'], out = [];
+  if (kind === 'boss') {
+    var linePool = lineRewardPool(lineKey);
+    while (out.length < 2) {
+      var lineId = rollOne(linePool, w, out);
+      if (!lineId) break;
+      out.push(lineId);
+    }
+  }
   ['champion', 'spell', 'equipment'].forEach(function (t) {
     var id = rollOne(pool, w, out, t);
     if (id) out.push(id);
@@ -183,7 +196,7 @@ var TRINKETS = {
   lionheart: { name: 'Lionheart Pendant', icon: '❤️', kind: 'good', price: 52, text: '+8 maximum life.' },
   sunbrooch: { name: 'Sunlit Brooch', icon: '🌟', kind: 'good', price: 48, text: 'Heal 6 life after each battle.' },
   memorybead: { name: 'Memory Bead', icon: '🔵', kind: 'good', price: 50, text: 'Start each battle with 1 memory.' },
-  aegis: { name: 'Aegis Token', icon: '🛡️', kind: 'good', price: 56, text: 'Your commander is immune during the enemy\'s first turn of each battle.' },
+  aegis: { name: 'Aegis Token', icon: '🛡️', kind: 'good', price: 56, text: 'Your commander is immune during the enemy\'s second turn of each battle.' },
   travelers: { name: 'Traveler\'s Mug', icon: '🍺', kind: 'good', price: 42, text: 'Heal 4 life at the start of each battle.' },
   cracked: { name: 'Cracked Idol', icon: '🗿', kind: 'bad', price: 18, text: '-5 maximum life.' },
   lead: { name: 'Lead Weight', icon: '⚓', kind: 'bad', price: 16, text: 'Lose 3 life at the start of each battle.' },
@@ -210,40 +223,40 @@ var POTIONS = {
 
 var EVENTS = [
   { id: 'shrine', title: 'Mossy Shrine', icon: '🛕',
-    text: 'A quiet shrine holds a charm on a stone shelf. Taking it could strengthen your commander, or weigh on them.',
+    text: 'Moss has swallowed a forgotten shrine. Something rests on the shelf, waiting without hurry.',
     choices: [
-      { id: 'take', label: 'Take the charm', hint: 'Receive a trinket.', trinket: true },
-      { id: 'leave', label: 'Leave it', hint: 'Walk away with nothing changed.' },
+      { id: 'take', label: 'Take what rests there', hint: 'The shelf feels warmer than the stone around it.', trinket: true },
+      { id: 'leave', label: 'Bow and walk on', hint: 'Some places are better left undisturbed.' },
     ] },
   { id: 'well', title: 'Cursed Well', icon: '🕳️',
-    text: 'The water shines, but the air around the well feels wrong. A drink might restore you, or leave a burden behind.',
+    text: 'The well water catches the light in a way that feels almost inviting. The air above it is strangely still.',
     choices: [
-      { id: 'drink', label: 'Drink', hint: 'Heal 8 life, and receive a trinket.', heal: 8, trinket: true },
-      { id: 'leave', label: 'Keep walking', hint: 'Leave the well alone.' },
+      { id: 'drink', label: 'Taste the water', hint: 'It looks clear. That may not mean it is kind.', heal: 8, trinket: true },
+      { id: 'leave', label: 'Keep walking', hint: 'The path ahead is dry, and quiet.' },
     ] },
   { id: 'pack', title: 'Forgotten Pack', icon: '🎒',
-    text: 'A traveler\'s pack sits beside the path. Something inside ticks softly.',
+    text: 'A worn pack lies beside the path. Something inside ticks once, then goes still.',
     choices: [
-      { id: 'open', label: 'Open the pack', hint: 'Receive a trinket.', trinket: true },
-      { id: 'essence', label: 'Search for Essence', hint: 'Take 12 Temporal Essence and leave the rest.', essence: 12 },
+      { id: 'open', label: 'Unfasten the straps', hint: 'Whatever is inside has waited a long time.', trinket: true },
+      { id: 'essence', label: 'Search the outer pockets', hint: 'The lining crackles faintly under your fingers.', essence: 12 },
     ] },
   { id: 'wanderer', title: 'Hooded Wanderer', icon: '🧙',
-    text: 'A wanderer offers a trade: a charm from their cloak, or a pouch of Temporal Essence.',
+    text: 'A hooded figure waits at the fork. One hand is closed. The other is open.',
     choices: [
-      { id: 'charm', label: 'Accept the charm', hint: 'Receive a trinket.', trinket: true },
-      { id: 'pay', label: 'Take the pouch', hint: 'Gain 16 Temporal Essence.', essence: 16 },
+      { id: 'charm', label: 'Accept the open hand', hint: 'Something small glints beneath the cloak.', trinket: true },
+      { id: 'pay', label: 'Take the closed hand', hint: 'The fingers uncurl slowly, as if reluctant.', essence: 16 },
     ] },
   { id: 'altar', title: 'Cracked Altar', icon: '🕯️',
-    text: 'Old wax and a small relic sit on the altar. The relic hums when you step closer.',
+    text: 'Old wax has pooled on a cracked altar. A small relic hums when you draw near.',
     choices: [
-      { id: 'relic', label: 'Take the relic', hint: 'Receive a trinket. Lose 4 life.', life: -4, trinket: true },
-      { id: 'pray', label: 'Pray and leave', hint: 'Heal 6 life.', heal: 6 },
+      { id: 'relic', label: 'Lift the relic', hint: 'The hum grows louder in your palm.', life: -4, trinket: true },
+      { id: 'pray', label: 'Kneel, then leave', hint: 'The altar asks for nothing you can name.', heal: 6 },
     ] },
   { id: 'cache', title: 'Hidden Cache', icon: '📦',
     text: 'Loose stones hide a cache. One wrapped bundle feels heavier than the others.',
     choices: [
-      { id: 'bundle', label: 'Take the bundle', hint: 'Receive a trinket.', trinket: true },
-      { id: 'skip', label: 'Leave the cache', hint: 'Continue on.' },
+      { id: 'bundle', label: 'Take the heavier bundle', hint: 'The wrapping is warm, as if recently held.', trinket: true },
+      { id: 'skip', label: 'Cover the stones again', hint: 'The path continues either way.' },
     ] },
 ];
 
@@ -254,7 +267,12 @@ function essenceFor(kind) {
 }
 
 function cardPrice(id) {
-  var r = CARDS[id] && CARDS[id].rarity;
+  var d = CARDS[id];
+  var r = d && d.rarity;
+  if (d && d.lineReward) {
+    if (d.cost >= 10) return 78;
+    if (d.cost >= 7) return 66;
+  }
   if (r === 'rare') return 55;
   if (r === 'uncommon') return 36;
   return 22;
@@ -273,12 +291,25 @@ function rollTrinket(owned, prefer) {
 
 function rollEvent() { return rpick(EVENTS); }
 
+function shopPool(lineKey) {
+  return genericPool(lineKey).concat(lineRewardPool(lineKey));
+}
+
 function rollShop(lineKey, owned) {
-  var pool = genericPool(lineKey), cards = [];
+  var generic = genericPool(lineKey), line = lineRewardPool(lineKey), mixed = shopPool(lineKey), cards = [], taken = [];
+  // Mix: at least one chosen-champion card and one generic obtainable card, then fill from both.
+  var lineId = rollOne(line, RARITY_WEIGHTS.camp, taken);
+  if (lineId) { taken.push(lineId); cards.push({ id: lineId, price: cardPrice(lineId), sold: false }); }
+  var genId = rollOne(generic, RARITY_WEIGHTS.camp, taken);
+  if (genId) { taken.push(genId); cards.push({ id: genId, price: cardPrice(genId), sold: false }); }
   while (cards.length < 3) {
-    var id = rollOne(pool, RARITY_WEIGHTS.camp, cards.map(function (c) { return c.id; }));
+    var id = rollOne(mixed, RARITY_WEIGHTS.camp, taken);
     if (!id) break;
+    taken.push(id);
     cards.push({ id: id, price: cardPrice(id), sold: false });
+  }
+  for (var i = cards.length - 1; i > 0; i--) {
+    var j = Math.floor(Math.random() * (i + 1)), t = cards[i]; cards[i] = cards[j]; cards[j] = t;
   }
   var trinkets = [];
   var goods = Object.keys(TRINKETS).filter(function (id) { return TRINKETS[id].kind === 'good' && !ownedTrinket(owned, id); });

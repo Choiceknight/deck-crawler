@@ -307,7 +307,6 @@ function applyBattleStart() {
   if (hasTrinket('memorybead')) mem += 1;
   if (mem) setMemOf(g, 0, memOf(g, 0) + mem);
   G.nextMemory = 0;
-  if (hasTrinket('aegis')) g.sides[0].ward = true;
   if (hasTrinket('travelers')) {
     g.sides[0].life = Math.min(g.sides[0].maxLife, g.sides[0].life + 4);
     G.p.life = g.sides[0].life;
@@ -325,11 +324,22 @@ function applyBattleStart() {
     G.p.life = g.sides[0].life;
   }
 }
+function eventArtHTML(d) {
+  return `<img class="eventart" src="events/${d.id}.jpg" alt="${d.title}">`;
+}
+function trinketArtHTML(id, cls) {
+  const t = TRINKETS[id];
+  return `<img class="${cls || 'itemart'}" src="trinkets/${id}.jpg" alt="${t.name}">`;
+}
+function potionArtHTML(id, cls) {
+  const p = POTIONS[id];
+  return `<img class="${cls || 'itemart'}" src="potions/${id}.jpg" alt="${p.name}">`;
+}
 function trinketBarHTML() {
   if (!G || G.tutorial || !G.trinkets || !G.trinkets.length) return '';
   return `<div class="trinkets">${G.trinkets.map(id => {
     const t = TRINKETS[id];
-    return `<span class="trinket ${t.kind}" title="${t.name}: ${t.text}">${t.icon}</span>`;
+    return `<span class="trinket ${t.kind}" title="${t.name}: ${t.text}">${trinketArtHTML(id, 'trinketart')}</span>`;
   }).join('')}</div>`;
 }
 function usePotion(i) {
@@ -1173,10 +1183,18 @@ function askBlock(attacker, cands) {
   });
 }
 
+function applyAegisWard() {
+  if (!G || !G.g || !hasTrinket('aegis')) return;
+  if (G.g.turn !== 1 || G.g.turnNo !== 4) return;
+  if (G.g.sides[0].ward) return;
+  setWard(G.g, 0);
+}
 async function runEnemyTurn() {
   const g = G.g, ui = G.ui;
   ui.busy = true; clearSel();
+  applyAegisWard();
   render();
+  queueEvents();
   turnBanner(false);
   await sleep(2000);   // let the turn change sink in
   let guard = 0;
@@ -1569,7 +1587,7 @@ function render() {
     case 'draft': html = topbar() + screenDraft(); break;
     case 'purge': html = topbar() + screenPurge(); break;
     case 'dead': html = screenEnd(false); break;
-    case 'victory': html = screenEnd(true); break;
+    case 'victory': html = G.tutorial ? screenEnd(true) : screenVictory(); break;
   }
   if (G.modal) html += modalHTML();
   if (G.inspect) html += inspectHTML();
@@ -1660,18 +1678,21 @@ function glossaryTabs() {
   Object.keys(ENEMIES).forEach(k => tabs.push({ id: 'foe:' + k, label: ENEMIES[k].icon + ' ' + ENEMIES[k].name }));
   return tabs;
 }
-// Cards a run can still add after you start: fight rewards, elite rewards, campfire recruits and boss drafts.
+// Cards a run can still add after you start: fight rewards, elite rewards, campfire recruits, shops, and boss drafts.
 // A card counts if at least one champion can find it. Starters, signature cards and enemy cards do not.
 function obtainableEntries() {
   const can = {};
-  Object.keys(LINES).forEach(key => genericPool(key).forEach(id => { can[id] = true; }));
+  Object.keys(LINES).forEach(key => {
+    genericPool(key).forEach(id => { can[id] = true; });
+    lineRewardPool(key).forEach(id => { can[id] = true; });
+  });
   return Object.keys(CARDS).filter(id => can[id]).map(id => ({ id, n: 1 }));
 }
 function glossaryEntries(tab) {
   let ids;
   if (tab === 'all') ids = Object.keys(CARDS).map(id => ({ id, n: 1 }));
   else if (tab === 'found') ids = obtainableEntries();
-  else if (tab.indexOf('line:') === 0) ids = countIds(startDeckFor(tab.slice(5)));
+  else if (tab.indexOf('line:') === 0) ids = countIds(startDeckFor(tab.slice(5)).concat(lineRewardPool(tab.slice(5))));
   else ids = countIds(ENEMIES[tab.slice(4)].deck.map(c => c.id || c));
   const q = (GLOSSARY.q || '').trim().toLowerCase();
   if (!q) return ids;
@@ -1805,14 +1826,14 @@ function screenEvent() {
   const ev = G.event, d = ev.data;
   if (ev.done) {
     return `<div class="screen">
-      <div class="big-emoji">${d.icon}</div>
+      ${eventArtHTML(d)}
       <h2>${d.title}</h2>
       <p>${ev.result}</p>
       <button class="btn big" data-act="eventleave">Continue</button>
     </div>`;
   }
   return `<div class="screen">
-    <div class="big-emoji">${d.icon}</div>
+    ${eventArtHTML(d)}
     <h2>${d.title}</h2>
     <p>${d.text}</p>
     <div class="row">${d.choices.map((c, i) => `<button class="choice" data-act="eventpick" data-i="${i}"><b>${c.label}</b><span>${c.hint}</span></button>`).join('')}</div>
@@ -1849,7 +1870,7 @@ function screenShop() {
   const trinkets = s.trinkets.map((c, i) => {
     const t = TRINKETS[c.id];
     return `<div class="shopitem ${c.sold ? 'sold' : ''}">
-      <div class="shoptrinket"><div class="big-emoji">${t.icon}</div><b>${t.name}</b><span>${t.text}</span></div>
+      <div class="shoptrinket">${trinketArtHTML(c.id, 'shopart')}<b>${t.name}</b><span>${t.text}</span></div>
       <button class="btn" data-act="buytrinket" data-i="${i}" ${c.sold || G.essence < c.price || hasTrinket(c.id) || G.trinkets.length >= RUN.TRINKET_MAX ? 'disabled' : ''}>${c.sold || hasTrinket(c.id) ? 'Sold' : c.price + ' Essence'}</button>
     </div>`;
   }).join('') || '<p>No trinkets left that you do not already carry.</p>';
@@ -1857,7 +1878,7 @@ function screenShop() {
     const p = POTIONS[c.id];
     const full = G.potions.length >= RUN.POTION_MAX;
     return `<div class="shopitem ${c.sold ? 'sold' : ''}">
-      <div class="shoptrinket"><div class="big-emoji">${p.icon}</div><b>${p.name}</b><span>${p.text}</span></div>
+      <div class="shoptrinket">${potionArtHTML(c.id, 'shopart')}<b>${p.name}</b><span>${p.text}</span></div>
       <button class="btn" data-act="buypotion" data-i="${i}" ${c.sold || G.essence < c.price || full ? 'disabled' : ''}>${c.sold ? 'Sold' : c.price + ' Essence'}</button>
     </div>`;
   }).join('');
@@ -1926,8 +1947,17 @@ function screenEnd(win) {
     <h1>${win ? 'VICTORY' : 'DEFEAT'}</h1>
     <p>${G.tutorial
       ? (win ? 'You won the practice battle. Ready for a real run?' : 'Your commander fell in the practice battle. Try again, or start a real run.')
-      : (win ? `${ENEMIES[BOSS_ORDER[BOSS_ORDER.length - 1]].name} falls. You conquered the spire with a ${G.deck.length}-card deck.` : `Your commander fell on floor ${G.floor} (Act ${actOf(Math.max(0, G.floor - 1)) + 1}) with a ${G.deck.length}-card deck.`)}</p>
-    <button class="btn big" data-act="${G.tutorial ? 'menu' : 'start'}">${G.tutorial ? 'Back to menu' : win ? 'Play Again' : 'Try Again'}</button>
+      : `Your commander fell on floor ${G.floor} (Act ${actOf(Math.max(0, G.floor - 1)) + 1}) with a ${G.deck.length}-card deck.`}</p>
+    <button class="btn big" data-act="${G.tutorial ? 'menu' : 'start'}">${G.tutorial ? 'Back to menu' : 'Try Again'}</button>
+  </div>`;
+}
+
+function screenVictory() {
+  const line = (G && G.line) || 'paladin';
+  return `<div class="screen victory">
+    <img class="victoryart" src="victory/${line}.jpg" alt="">
+    <p class="victorycaption">The Final Act has been Conquered. Your Glory Awaits.</p>
+    <button class="btn big" data-act="menu">Back to Main Menu</button>
   </div>`;
 }
 
@@ -1938,7 +1968,7 @@ function inventoryHTML() {
     const id = held[i];
     if (!id) { trinkets += '<div class="invtrinket empty"></div>'; continue; }
     const t = TRINKETS[id];
-    trinkets += `<button type="button" class="invtrinket ${t.kind}" data-invpv="trinket:${id}"><span>${t.icon}</span><b>${t.name}</b></button>`;
+    trinkets += `<button type="button" class="invtrinket ${t.kind}" data-invpv="trinket:${id}">${trinketArtHTML(id, 'invart')}<b>${t.name}</b></button>`;
   }
   const carried = G.potions || [];
   let potions = '';
@@ -1946,7 +1976,7 @@ function inventoryHTML() {
     const id = carried[i];
     if (!id) { potions += '<div class="invitem empty"></div>'; continue; }
     const p = POTIONS[id];
-    potions += `<div class="invitem" data-invpv="potion:${id}"><div class="big-emoji">${p.icon}</div><b>${p.name}</b><button class="btn" data-act="drink" data-i="${i}">Use</button></div>`;
+    potions += `<div class="invitem" data-invpv="potion:${id}">${potionArtHTML(id, 'invart')}<b>${p.name}</b><button class="btn" data-act="drink" data-i="${i}">Use</button></div>`;
   }
   return `<div class="modal inventory">
     <div class="invbox">
@@ -1975,7 +2005,7 @@ function showInvPreview(token) {
   const item = kind === 'potion' ? POTIONS[id] : TRINKETS[id];
   if (!item) return;
   const tag = kind === 'potion' ? 'Potion' : (item.kind === 'bad' ? 'Burden' : 'Trinket');
-  box.innerHTML = `<div class="big-emoji">${item.icon}</div><b>${item.name}</b><i>${tag}</i><span>${item.text}</span>`;
+  box.innerHTML = `${kind === 'potion' ? potionArtHTML(id, 'previewart') : trinketArtHTML(id, 'previewart')}<b>${item.name}</b><i>${tag}</i><span>${item.text}</span>`;
   box.className = 'invpreview' + (item.kind ? ' ' + item.kind : '');
   box.hidden = false;
 }

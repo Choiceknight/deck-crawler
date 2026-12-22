@@ -4,7 +4,7 @@
 //   node sim.js bossdeck [games = 100]     bosses vs each line with a typical mid-run deck (starting deck + N drafted cards)
 const fs = require('fs');
 const vm = require('vm');
-['engine.js', 'cards.js', 'ai.js', 'run.js'].forEach(f => vm.runInThisContext(fs.readFileSync(__dirname + '/' + f, 'utf8'), { filename: f }));
+['engine.js', 'cards.js', 'linecards.js', 'ai.js', 'run.js'].forEach(f => vm.runInThisContext(fs.readFileSync(__dirname + '/' + f, 'utf8'), { filename: f }));
 
 function runGame(playerCfg, enemyCfg) {
   const g = newGame(playerCfg, enemyCfg);

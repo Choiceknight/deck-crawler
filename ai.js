@@ -99,6 +99,17 @@ AI.hint.mag_insight = drawHint(2);
 AI.hint.b4_hoard = drawHint(2);
 AI.hint.mag_time = function (g, s) { return { score: g.sides[s].hand.length >= 2 ? 1.5 : 0 }; };
 AI.hint.b3_raise = function (g, s) { var r = AI.hint.recall(g, s); return { score: r.score ? r.score + 0.5 : 0 }; };
+AI.hint.pal_mending = healDrawHint(7, 0);
+AI.hint.pal_sanctuary = function (g, s) { var r = wardHint(1)(g, s); return { score: r.score + (missingLife(g, s) >= 4 ? 1 : 0) }; };
+AI.hint.pal_litany = healDrawHint(8, 2);
+AI.hint.mag_spark = burnHint(4);
+AI.hint.mag_channel = function (g, s) { return { score: g.sides[s].hand.length >= 2 ? 2 : 0.5 }; };
+AI.hint.mag_storm = burnHint(9);
+AI.hint.mag_nova = function (g, s) { var r = freezeHint(g, s); return { score: r.score + 1 }; };
+AI.hint.mag_cataclysm = burnHint(16, 1);
+AI.hint.shi_fan = burnHint(6);
+AI.hint.shi_mist = function (g, s) { var r = wardHint(0)(g, s); var extra = rallyHint(function (c) { return hasKw(c, 'evasive'); }, 1.5)(g, s); return { score: r.score + extra.score }; };
+AI.hint.shi_eclipse = burnHint(10);
 
 function bestEnemyTarget(g, s, targets, maxPower) {
   var best = null;

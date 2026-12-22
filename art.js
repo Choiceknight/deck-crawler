@@ -401,8 +401,14 @@ function uniquify(svg) {
   return svg.replace(/id="(sky\d+)"/g, 'id="$1_' + n + '"').replace(/url\(#(sky\d+)\)/g, 'url(#$1_' + n + ')');
 }
 
+function cardArtSrc(id) {
+  var d = CARDS[id];
+  if (d && d.lineReward) return 'linecards/' + id + '.jpg';
+  return 'art/' + id + '.jpg';
+}
+
 function cardArtSVG(id) {
-  return `<img class="illust" src="art/${id}.jpg" alt="" draggable="false" data-id="${id}" onerror="artImgFallback(this)">`;
+  return `<img class="illust" src="${cardArtSrc(id)}" alt="" draggable="false" data-id="${id}" onerror="artImgFallback(this)">`;
 }
 
 function portraitSVG(key) {
