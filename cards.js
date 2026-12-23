@@ -34,7 +34,7 @@ card('captain', { name: 'Captain',      type: 'champion', cost: 4, power: 6, ico
 card('stoneguard',{ name: 'Stoneguard', type: 'champion', cost: 4, power: 5, icon: '🗿', rarity: 'uncommon', keywords: ['guard'], text: '' });
 card('assassin',{ name: 'Assassin',     type: 'champion', cost: 4, power: 4, icon: '🗡️', rarity: 'uncommon', keywords: ['evasive'], text: 'When it damages the commander: draw 1 card.',
                   onHitCommander: (g, s) => draw(g, s, 1) });
-card('wyrmrider',{ name: 'Wyrm Rider',  type: 'champion', cost: 4, power: 5, icon: '🐲', rarity: 'uncommon', text: 'On play: destroy the weakest enemy champion if its Power is 3 or less.',
+card('wyrmrider',{ name: 'Wyrm Rider',  type: 'champion', cost: 4, power: 5, icon: '🐲', rarity: 'uncommon', text: 'On play: destroy the weakest enemy champion or ally if its Power is 3 or less.',
                   onPlay: (g, s) => { const w = weakestChamp(g, opp(s)); if (w && power(w.c) <= 3) destroyChamp(g, opp(s), w.i); } });
 card('dragonk', { name: 'Dragon Knight',type: 'champion', cost: 5, power: 8, icon: '🐉', rarity: 'uncommon', text: '' });
 card('archmage',{ name: 'Archmage',     type: 'champion', cost: 5, power: 5, icon: '🧙', rarity: 'rare', text: 'On play: draw 2 cards.',
@@ -50,22 +50,22 @@ card('study',   { name: 'Quick Study', type: 'spell', cost: 1, icon: '📖', rar
 card('barrier', { name: 'Barrier', type: 'spell', cost: 2, icon: '✨', rarity: 'common', text: 'Your commander is immune to damage until your next turn.',
                   play: (g, s) => setWard(g, s) });
 card('bolt',    { name: 'Lightning Bolt', type: 'spell', cost: 2, icon: '⚡', rarity: 'common', target: 'enemyChamp',
-                  valid: (g, s, c) => power(c) <= 4, text: 'Destroy an enemy champion with Power 4 or less.',
+                  valid: (g, s, c) => power(c) <= 4, text: 'Destroy an enemy champion or ally with Power 4 or less.',
                   play: (g, s, x) => destroyChamp(g, x.target.s, x.target.i) });
 card('shackle', { name: 'Shackle', type: 'spell', cost: 1, icon: '⛓️', rarity: 'uncommon', target: 'enemyChamp',
-                  valid: (g, s, c) => !c.suspended, text: 'Suspend an enemy champion (so it can be attacked).',
+                  valid: (g, s, c) => !c.suspended, text: 'Suspend an enemy champion or ally (so it can be attacked).',
                   play: (g, s, x) => suspendChamp(g, x.target.s, x.target.i) });
-card('cry',     { name: 'Battle Cry', type: 'spell', cost: 1, icon: '📯', rarity: 'common', text: 'Your champions get +2 Power this turn.',
+card('cry',     { name: 'Battle Cry', type: 'spell', cost: 1, icon: '📯', rarity: 'common', text: 'Your champions and allies get +2 Power this turn.',
                   play: (g, s) => { champs(g, s).forEach(x => { x.c.buff += 2; ev(g, 'buff', s, x.i, 2); }); } });
 card('rewind',  { name: 'Time Slip', type: 'spell', cost: 1, icon: '⏳', rarity: 'uncommon', text: 'Gain 3 memory.',
                   play: (g, s) => gainMemory(g, s, 3) });
-card('recall',  { name: 'Recall', type: 'spell', cost: 2, icon: '↩️', rarity: 'uncommon', text: 'Return the strongest champion in your Void to your hand.',
+card('recall',  { name: 'Recall', type: 'spell', cost: 2, icon: '↩️', rarity: 'uncommon', text: 'Return the strongest champion or ally in your Void to your hand.',
                   play: (g, s) => recallBest(g, s) });
 card('bigheal', { name: 'Greater Heal', type: 'spell', cost: 3, icon: '💖', rarity: 'uncommon', text: 'Heal your commander 12.',
                   play: (g, s) => heal(g, s, 12) });
 card('reinforce',{ name: 'Reinforcements', type: 'spell', cost: 3, icon: '📜', rarity: 'uncommon', text: 'Draw 3 cards.',
                   play: (g, s) => draw(g, s, 3) });
-card('smite',   { name: 'Smite', type: 'spell', cost: 4, icon: '☄️', rarity: 'rare', target: 'enemyChamp', text: 'Destroy an enemy champion.',
+card('smite',   { name: 'Smite', type: 'spell', cost: 4, icon: '☄️', rarity: 'rare', target: 'enemyChamp', text: 'Destroy an enemy champion or ally.',
                   play: (g, s, x) => destroyChamp(g, x.target.s, x.target.i) });
 
 /* ---------------- Equipment ---------------- */
@@ -98,10 +98,10 @@ card('volley',  { name: 'Volley Fire', type: 'spell', cost: 3, icon: '🏹', rar
   text: 'Deal 8 damage to the enemy commander.', play: function (g, s) { dealCommander(g, opp(s), 8); } });
 card('meteor',  { name: 'Meteor Strike', type: 'spell', cost: 4, icon: '☄️', rarity: 'uncommon', target: 'enemyChamp', aiKind: 'removal',
   valid: function (g, s, c) { return power(c) <= 10; },
-  text: 'Destroy an enemy champion with Power 10 or less. Deal 3 damage to the enemy commander.',
+  text: 'Destroy an enemy champion or ally with Power 10 or less. Deal 3 damage to the enemy commander.',
   play: function (g, s, x) { destroyChamp(g, x.target.s, x.target.i); dealCommander(g, opp(s), 3); } });
 card('mail',    { name: 'Guardian Mail', type: 'equipment', cost: 2, power: 1, icon: '🛡️', rarity: 'uncommon', target: 'ownChamp', keywords: ['guard'],
-  text: '+1 Power. Guard. When the champion is destroyed: heal your commander 3.', onDestroy: function (g, s) { heal(g, s, 3); } });
+  text: '+1 Power. Guard. When the champion or ally is destroyed: heal your commander 3.', onDestroy: function (g, s) { heal(g, s, 3); } });
 card('sunspear',{ name: 'Sunspear', type: 'equipment', cost: 3, power: 2, icon: '🔱', rarity: 'uncommon', target: 'ownChamp', keywords: ['evasive'],
   text: '+2 Power. Evasive. On attack: deal 2 damage to the enemy commander.', onAttack: function (g, s) { dealCommander(g, opp(s), 2); } });
 
@@ -113,7 +113,7 @@ enemyCard('x_slinger', { name: 'Goblin Slinger',cost: 2, power: 2, icon: '🏹',
 enemyCard('x_chief',   { name: 'Goblin Chief',  cost: 3, power: 4, icon: '👑', text: 'On play: draw 1 card.', onPlay: (g, s) => draw(g, s, 1) });
 enemyCard('x_skel',    { name: 'Skeleton',      cost: 1, power: 2, icon: '💀', text: '' });
 enemyCard('x_archer',  { name: 'Bone Archer',   cost: 2, power: 2, icon: '🏹', keywords: ['evasive'], text: '' });
-enemyCard('x_necro',   { name: 'Necromancer',   cost: 4, power: 4, icon: '🧟', text: 'On play: return the strongest champion in your Void to your hand.',
+enemyCard('x_necro',   { name: 'Necromancer',   cost: 4, power: 4, icon: '🧟', text: 'On play: return the strongest champion or ally in your Void to your hand.',
                          onPlay: (g, s) => recallBest(g, s) });
 enemyCard('x_slime',   { name: 'Slime',         cost: 2, power: 3, icon: '🟢', text: 'When destroyed: draw 1 card.', onDestroy: (g, s) => draw(g, s, 1) });
 enemyCard('x_cultist', { name: 'Ember Cultist', cost: 2, power: 2, icon: '🧎', text: 'On play: your commander is immune to damage until your next turn.',
@@ -121,7 +121,7 @@ enemyCard('x_cultist', { name: 'Ember Cultist', cost: 2, power: 2, icon: '🧎',
 enemyCard('x_ogre',    { name: 'Ogre',          cost: 5, power: 8, icon: '👹', text: '' });
 enemyCard('x_warlord', { name: 'Ogre Warlord',  cost: 6, power: 9, icon: '😈', text: 'On attack: deal 3 damage to the enemy commander.',
                          onAttack: (g, s) => dealCommander(g, opp(s), 3) });
-enemyCard('x_lich',    { name: 'Lich',          cost: 5, power: 5, icon: '☠️', text: 'On play: destroy the weakest enemy champion.',
+enemyCard('x_lich',    { name: 'Lich',          cost: 5, power: 5, icon: '☠️', text: 'On play: destroy the weakest enemy champion or ally.',
                          onPlay: (g, s) => { const w = weakestChamp(g, opp(s)); if (w) destroyChamp(g, opp(s), w.i); } });
 enemyCard('x_whelp',   { name: 'Dragon Whelp',  cost: 3, power: 4, icon: '🦎', keywords: ['evasive'], text: '' });
 
@@ -168,15 +168,15 @@ themeCard('pal_bless', 'paladin', 'spell', { name: 'Blessing of Light', cost: 2,
 themeCard('pal_ward', 'paladin', 'spell', { name: 'Divine Protection', cost: 2, icon: '🔱',
   text: 'Your commander is immune to damage until your next turn. Draw 1 card.', play: function (g, s) { setWard(g, s); draw(g, s, 1); } });
 themeCard('pal_judge', 'paladin', 'spell', { name: 'Righteous Judgment', cost: 3, icon: '⚖️', target: 'enemyChamp', aiKind: 'removal',
-  valid: function (g, s, c) { return power(c) <= 5; }, text: 'Destroy an enemy champion with Power 5 or less.',
+  valid: function (g, s, c) { return power(c) <= 5; }, text: 'Destroy an enemy champion or ally with Power 5 or less.',
   play: function (g, s, x) { destroyChamp(g, x.target.s, x.target.i); } });
 themeCard('pal_rally', 'paladin', 'spell', { name: 'Rally the Faithful', cost: 2, icon: '📣',
-  text: 'Your champions get +2 Power this turn. Heal your commander 2.',
+  text: 'Your champions and allies get +2 Power this turn. Heal your commander 2.',
   play: function (g, s) { champs(g, s).forEach(function (x) { x.c.buff += 2; ev(g, 'buff', s, x.i, 2); }); heal(g, s, 2); } });
 themeCard('pal_blade', 'paladin', 'equipment', { name: 'Holy Longsword', cost: 2, power: 2, icon: '⚔️', target: 'ownChamp',
   text: '+2 Power. On attack: heal your commander 1.', onAttack: function (g, s) { heal(g, s, 1); } });
 themeCard('pal_aegis', 'paladin', 'equipment', { name: 'Aegis of Dawn', cost: 2, power: 1, icon: '🔰', target: 'ownChamp', keywords: ['guard'],
-  text: '+1 Power. Guard. When the champion is destroyed: heal your commander 3.', onDestroy: function (g, s) { heal(g, s, 3); } });
+  text: '+1 Power. Guard. When the champion or ally is destroyed: heal your commander 3.', onDestroy: function (g, s) { heal(g, s, 3); } });
 
 /* ===== Mage: Sonya. Burn, cards and memory. Spells win the game; champions buy time. ===== */
 lineCard('mag1', 'mage', 'rookie', { name: 'Sonya - The Mage in Training', cost: 2, power: 3, icon: '📘',
@@ -196,10 +196,10 @@ themeCard('mag_golem', 'mage', 'champion', { name: 'Rune Golem', cost: 4, power:
 themeCard('mag_arcane', 'mage', 'spell', { name: 'Arcane Missile', cost: 1, icon: '💫',
   text: 'Deal 6 damage to the enemy commander.', play: function (g, s) { dealCommander(g, opp(s), 6); } });
 themeCard('mag_fire', 'mage', 'spell', { name: 'Fireball', cost: 3, icon: '☄️', target: 'enemyChamp', aiKind: 'removal',
-  valid: function (g, s, c) { return power(c) <= 8; }, text: 'Destroy an enemy champion with Power 8 or less. Deal 4 damage to the enemy commander.',
+  valid: function (g, s, c) { return power(c) <= 8; }, text: 'Destroy an enemy champion or ally with Power 8 or less. Deal 4 damage to the enemy commander.',
   play: function (g, s, x) { destroyChamp(g, x.target.s, x.target.i); dealCommander(g, opp(s), 4); } });
 themeCard('mag_frost', 'mage', 'spell', { name: 'Frost Nova', cost: 2, icon: '❄️',
-  text: 'Suspend all enemy champions (they can be attacked and cannot block).',
+  text: 'Suspend all enemy champions and allies (they can be attacked and cannot block).',
   play: function (g, s) { champs(g, opp(s)).forEach(function (x) { suspendChamp(g, opp(s), x.i); }); } });
 themeCard('mag_insight', 'mage', 'spell', { name: 'Arcane Insight', cost: 2, icon: '📚',
   text: 'Draw 2 cards. Gain 1 memory.', play: function (g, s) { draw(g, s, 2); gainMemory(g, s, 1); } });
@@ -223,12 +223,12 @@ themeCard('shi_scout', 'shinobi', 'champion', { name: 'Shadow Scout', cost: 1, p
 themeCard('shi_kunoichi', 'shinobi', 'champion', { name: 'Kunoichi', cost: 3, power: 4, icon: '🧝‍♀️', keywords: ['evasive'],
   text: 'When it damages the commander: gain 1 memory.', onHitCommander: function (g, s) { gainMemory(g, s, 1); } });
 themeCard('shi_smoke', 'shinobi', 'champion', { name: 'Smoke Bomber', cost: 3, power: 4, icon: '💨', keywords: ['evasive'],
-  text: 'On play: suspend the strongest enemy champion.',
+  text: 'On play: suspend the strongest enemy champion or ally.',
   onPlay: function (g, s) { var t = strongestChamp(g, opp(s)); if (t) suspendChamp(g, opp(s), t.i); } });
 themeCard('shi_master', 'shinobi', 'champion', { name: 'Blade Master', cost: 4, power: 6, icon: '🗡️',
   text: 'On attack: deal 5 damage to the enemy commander.', onAttack: function (g, s) { dealCommander(g, opp(s), 5); } });
 themeCard('shi_silent', 'shinobi', 'spell', { name: 'Silent Strike', cost: 1, icon: '🔪', target: 'enemyChamp', aiKind: 'removal',
-  valid: function (g, s, c) { return c.suspended || power(c) <= 3; }, text: 'Destroy a suspended enemy champion, or an enemy champion with Power 3 or less.',
+  valid: function (g, s, c) { return c.suspended || power(c) <= 3; }, text: 'Destroy a suspended enemy champion or ally, or an enemy champion or ally with Power 3 or less.',
   play: function (g, s, x) { destroyChamp(g, x.target.s, x.target.i); } });
 themeCard('shi_flurry', 'shinobi', 'spell', { name: 'Shuriken Flurry', cost: 2, icon: '⭐',
   text: 'Deal 7 damage to the enemy commander.', play: function (g, s) { dealCommander(g, opp(s), 7); } });
@@ -236,7 +236,7 @@ themeCard('shi_vanish', 'shinobi', 'spell', { name: 'Vanish', cost: 1, icon: '�
   text: 'Your commander is immune to damage until your next turn. Heal your commander 5.',
   play: function (g, s) { setWard(g, s); heal(g, s, 5); } });
 themeCard('shi_ambush', 'shinobi', 'spell', { name: 'Ambush', cost: 1, icon: '🌙',
-  text: 'Your Evasive champions get +3 Power this turn.',
+  text: 'Your Evasive champions and allies get +3 Power this turn.',
   play: function (g, s) { champs(g, s).forEach(function (x) { if (hasKw(x.c, 'evasive')) { x.c.buff += 3; ev(g, 'buff', s, x.i, 3); } }); } });
 themeCard('shi_katana', 'shinobi', 'equipment', { name: 'Shadow Katana', cost: 2, power: 2, icon: '🗡️', target: 'ownChamp', keywords: ['evasive'],
   text: '+2 Power. Evasive.' });
@@ -311,7 +311,7 @@ bossCard('b1_shaman', 'champion', { name: 'Troll Shaman', cost: 3, power: 3, ico
 bossCard('b1_king', 'champion', { name: 'Gorbash, the Troll King', cost: 6, power: 9, icon: '🧌', keywords: ['return'],
   text: 'On play: heal your commander 6. When destroyed: return to your hand.', onPlay: function (g, s) { heal(g, s, 6); } });
 bossCard('b1_boulder', 'spell', { name: 'Boulder Toss', cost: 2, icon: '🪨', target: 'enemyChamp', aiKind: 'removal',
-  valid: function (g, s, c) { return power(c) <= 3; }, text: 'Destroy an enemy champion with Power 3 or less. Deal 2 damage to the enemy commander.',
+  valid: function (g, s, c) { return power(c) <= 3; }, text: 'Destroy an enemy champion or ally with Power 3 or less. Deal 2 damage to the enemy commander.',
   play: function (g, s, x) { destroyChamp(g, x.target.s, x.target.i); dealCommander(g, opp(s), 3); } });
 
 // Act 2: Sylvara, the Forest Witch (control: roots, evasive sprites, regrowth)
@@ -322,10 +322,10 @@ bossCard('b2_wolf', 'champion', { name: 'Dire Wolf', cost: 3, power: 4, icon: '�
 bossCard('b2_treant', 'champion', { name: 'Ancient Treant', cost: 5, power: 7, icon: '🌳', keywords: ['guard'],
   text: 'When destroyed: heal your commander 6.', onDestroy: function (g, s) { heal(g, s, 6); } });
 bossCard('b2_witch', 'champion', { name: 'Sylvara, the Forest Witch', cost: 5, power: 6, icon: '🧙‍♀️', keywords: ['evasive'],
-  text: 'On play: suspend all enemy champions. When it damages the commander: heal your commander 3.',
+  text: 'On play: suspend all enemy champions and allies. When it damages the commander: heal your commander 3.',
   onPlay: function (g, s) { champs(g, opp(s)).forEach(function (x) { suspendChamp(g, opp(s), x.i); }); },
   onHitCommander: function (g, s) { heal(g, s, 3); } });
-bossCard('b2_entangle', 'spell', { name: 'Entangling Roots', cost: 2, icon: '🌿', text: 'Suspend all enemy champions.',
+bossCard('b2_entangle', 'spell', { name: 'Entangling Roots', cost: 2, icon: '🌿', text: 'Suspend all enemy champions and allies.',
   play: function (g, s) { champs(g, opp(s)).forEach(function (x) { suspendChamp(g, opp(s), x.i); }); } });
 bossCard('b2_bloom', 'spell', { name: 'Wild Bloom', cost: 2, icon: '🌸', text: 'Heal your commander 6. Draw 1 card.',
   play: function (g, s) { heal(g, s, 6); draw(g, s, 1); } });
@@ -333,12 +333,12 @@ bossCard('b2_bloom', 'spell', { name: 'Wild Bloom', cost: 2, icon: '🌸', text:
 // Act 3: Mordrath, the Lich King (undead recursion and removal)
 bossCard('b3_wraith', 'champion', { name: 'Restless Wraith', cost: 2, power: 3, icon: '👻', keywords: ['evasive'], text: '' });
 bossCard('b3_dknight', 'champion', { name: 'Death Knight', cost: 4, power: 5, icon: '⚰️', keywords: ['return'], text: 'When destroyed: return to your hand.' });
-bossCard('b3_bonedragon', 'champion', { name: 'Bone Dragon', cost: 6, power: 8, icon: '🦴', text: 'On play: destroy the weakest enemy champion.',
+bossCard('b3_bonedragon', 'champion', { name: 'Bone Dragon', cost: 6, power: 8, icon: '🦴', text: 'On play: destroy the weakest enemy champion or ally.',
   onPlay: function (g, s) { var w = weakestChamp(g, opp(s)); if (w) destroyChamp(g, opp(s), w.i); } });
 bossCard('b3_lich', 'champion', { name: 'Mordrath, the Lich King', cost: 7, power: 9, icon: '🪦',
-  text: 'On play: destroy the weakest enemy champion and return the strongest champion in your Void to your hand.',
+  text: 'On play: destroy the weakest enemy champion or ally and return the strongest champion or ally in your Void to your hand.',
   onPlay: function (g, s) { var w = weakestChamp(g, opp(s)); if (w) destroyChamp(g, opp(s), w.i); recallBest(g, s); } });
-bossCard('b3_raise', 'spell', { name: 'Raise Dead', cost: 2, icon: '⚰️', text: 'Return the strongest champion in your Void to your hand. Draw 1 card.',
+bossCard('b3_raise', 'spell', { name: 'Raise Dead', cost: 2, icon: '⚰️', text: 'Return the strongest champion or ally in your Void to your hand. Draw 1 card.',
   play: function (g, s) { recallBest(g, s); draw(g, s, 1); } });
 bossCard('b3_drain', 'spell', { name: 'Soul Drain', cost: 3, icon: '🩸', text: 'Deal 4 damage to the enemy commander. Heal your commander 4.',
   play: function (g, s) { dealCommander(g, opp(s), 4); heal(g, s, 4); } });
@@ -355,7 +355,7 @@ bossCard('b4_azhkar', 'champion', { name: 'Azhkar, the Dragon Emperor', cost: 7,
   text: 'On play: heal your commander 8 and deal 4 damage to the enemy commander.',
   onPlay: function (g, s) { heal(g, s, 8); dealCommander(g, opp(s), 4); } });
 bossCard('b4_breath', 'spell', { name: 'Dragon Breath', cost: 3, icon: '🔥', target: 'enemyChamp', aiKind: 'removal',
-  valid: function (g, s, c) { return power(c) <= 6; }, text: 'Destroy an enemy champion with Power 6 or less. Deal 3 damage to the enemy commander.',
+  valid: function (g, s, c) { return power(c) <= 6; }, text: 'Destroy an enemy champion or ally with Power 6 or less. Deal 3 damage to the enemy commander.',
   play: function (g, s, x) { destroyChamp(g, x.target.s, x.target.i); dealCommander(g, opp(s), 3); } });
 bossCard('b4_hoard', 'spell', { name: "Dragon's Hoard", cost: 2, icon: '💰', text: 'Draw 2 cards. Gain 2 memory.',
   play: function (g, s) { draw(g, s, 2); gainMemory(g, s, 2); } });

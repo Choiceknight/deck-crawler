@@ -67,14 +67,14 @@ const COACH = [
   { title: 'Memory', spot: 'gauge', text: 'The glowing gauge in the middle is memory. A battle starts at 0. Playing a card spends its cost and slides the marker toward your opponent. If the marker crosses 0, your turn ends and the opponent starts with the overflow.' },
   { title: 'Play a champion', wait: 'summon', focus: 'champ', text: 'Play the glowing champion. Drag it onto any of your four zones, or click it and then click it again. Allies are played the same way. A card that costs more than your memory can still be played: the extra cost is handed to the opponent and your turn ends.' },
   { title: 'Summoning sickness', spot: 'sick', text: 'When a champion or ally is first played they cannot attack due to summoning sickness.' },
-  { title: 'Attack', wait: 'attack', needTurn: true, spot: 'ready', text: 'When your champion or ally is ready, click the glowing champion or ally, then click Attack, then click the enemy commander or a suspended enemy champion or ally.' },
+  { title: 'Attack', wait: 'attack', needTurn: true, spot: 'ready', text: 'When your champion or ally is ready, hover the glowing champion or ally and click the Attack box that appears above it. Then click the enemy commander or a suspended enemy champion or ally.' },
   { title: 'Guard and blocking', text: 'A Guard champion or ally can block an attack aimed at its commander, but only while it is untapped. If a blocker is offered, you choose whether to block or take the hit.' },
   { title: 'Suspend', spot: 'susp', text: 'After a champion or ally attacks, or after it blocks, it is suspended: rotated and unable to block. The glowing champion or ally untaps at the start of your next turn.' },
   { title: 'Equipment', wait: 'equip', needTurn: true, focus: 'equip', text: 'Equip the glowing card. Drag it onto one of your champions or allies, or select it and click that champion or ally. Equipment adds power and stays attached. A champion or ally can hold 2 pieces.' },
   { title: 'Spells', wait: 'spell', needTurn: true, focus: 'spell', text: 'Play the glowing spell. Drag it onto the field, or click it twice. A spell has an instant effect and then goes to the void.' },
   { title: 'Evolve', wait: 'evolve', needTurn: true, focus: 'evolve', text: 'Evolve with the glowing Elite. If your Rookie is on the field, play the Elite onto it. Evolving costs less than playing the card normally, keeps its equipment, and draws a card.' },
   { title: 'Card icons', demo: 'icons', text: 'Icons sit on the type line.' },
-  { title: 'Reading cards', wait: 'inspect', spot: 'minefield', text: 'Click the glowing champion or ally on the field, or right-click any card, to open the zoom window. Hover a card to preview it on the right.' },
+  { title: 'Reading cards', wait: 'inspect', spot: 'minefield', text: 'Click the glowing champion or ally on the field, or right-click any card, to open the zoom window. That window shows the card details. Hover a card to preview it on the right.' },
   { title: 'Passing', wait: 'pass', needTurn: true, spot: 'pass', text: 'Click the glowing Pass button, or press E, when you are done. The opponent then starts their turn with 3 memory.' },
   { title: 'The run', text: 'A real run is a map that moves left to right. Each act has fights, elites, campfires, and a boss. Later acts stay hidden until you reach them. Beating fights earns Temporal Essence, which shops accept. At a campfire you can rest to heal, recruit new cards into your deck, or purge a card you no longer want.' },
   { title: 'Your turn', free: true, text: 'That covers the rules. Finish this practice battle, or leave from the menu when you are ready. Good luck.' },
@@ -658,12 +658,12 @@ function clickSlot(side, idx) {
   if (c) { G.inspect = { side, idx }; coachAdvance('inspect'); render(); }
 }
 
-// Start an attack with one of your champions (from the inspect window).
+// Start an attack from the hover icon above one of your champions or allies.
 function beginAttack(idx) {
   G.inspect = null;
   if (!isMyTurn()) { render(); return; }
   if (coachOn() && !coachStep().free && coachStep().wait !== 'attack') { showToast('Finish the highlighted task first'); render(); return; }
-  if (!canAttack(G.g, 0, idx)) { showToast('That champion cannot attack right now'); return; }
+  if (!canAttack(G.g, 0, idx)) { showToast('That champion or ally cannot attack right now'); return; }
   G.ui.sel = null; G.ui.atk = idx;
   render();
 }
@@ -1321,14 +1321,14 @@ function cardHTML(id, o) {
   const rar = RAR_GEM[d.rarity] ? `<span class="c-rar ${d.rarity}" title="${RAR_NAME[d.rarity] || cap(d.rarity)}">${RAR_GEM[d.rarity]}</span>` : '';
   const rules = d.text || (d.keywords || []).map(k => KW_HELP[k]).join(' ');
   const powHTML = pow !== '' ? `<div class="c-pow ${powCls}">${pow}</div>` : '';
-  const textHTML = `<div class="c-text${pow !== '' && o.size !== 'field' ? ' has-pow' : ''}">${pow !== '' && o.size !== 'field' ? '<span class="c-pow-slot"></span>' : ''}${rules}</div>`;
+  const textHTML = `<div class="c-text"><div class="c-rules">${rules}</div>${o.size !== 'field' ? powHTML : ''}</div>`;
+  const footHTML = o.size === 'field' ? `${textHTML}${powHTML}` : textHTML;
   return `<div class="card ${d.type} ${d.rarity} sz-${o.size || 'pv'} ${d.evolveFrom ? 'has-evo' : ''} ${o.cls || ''}" ${o.attrs || ''}>
     <div class="c-top"><div class="c-cost">${d.cost}</div><div class="c-head"><div class="c-name">${d.name}</div></div></div>
     <div class="c-art">${cardArtSVG(id)}</div>
     <div class="c-type"><span class="c-tl">${typeLabel(d)}</span><span class="c-kw">${rar}${kwBadges(d, o.champ)}</span></div>
     ${evoTag(d)}
-    ${textHTML}
-    ${powHTML}
+    ${footHTML}
     ${o.extra || ''}
   </div>`;
 }
@@ -1343,6 +1343,17 @@ function plainCardHTML(idOrInst, attrs) {
   return cardHTML(id, { size: 'hand', cls: 'hc', attrs: `${attrs || ''} data-pv="${id}"` });
 }
 
+function canShowAttackIcon(side, idx) {
+  if (!G || !G.g || side !== 0 || !isMyTurn()) return false;
+  if (!G.ui || G.ui.sel !== null || G.ui.atk !== null) return false;
+  if (!canAttack(G.g, 0, idx)) return false;
+  if (coachOn() && !coachStep().free && coachStep().wait !== 'attack') return false;
+  return true;
+}
+function attackIconHTML(idx) {
+  const coach = coachOn() && coachStep().wait === 'attack' ? ' show coachglow' : '';
+  return `<button type="button" class="atkbtn${coach}" data-act="beginattack" data-i="${idx}" title="Attack" aria-label="Attack">Attack</button>`;
+}
 function champHTML(c, side, idx, extraCls) {
   const p = power(c);
   const acting = G.ui && G.ui.acting && G.ui.acting.side === side && G.ui.acting.idx === idx;
@@ -1357,6 +1368,7 @@ function champHTML(c, side, idx, extraCls) {
   const noatk = attacking && !(side === 1 && c.suspended) ? ' noatk' : '';
   return `<div class="cell${noatk}" data-act="slot" data-s="${side}" data-i="${idx}" data-fx="s${side}-${idx}"
       data-pv="${c.card.id}|${c.equips.map(e => e.id).join(',')}|${p}">
+    ${canShowAttackIcon(side, idx) ? attackIconHTML(idx) : ''}
     <div class="stack ${c.suspended ? 'susp' : ''} ${c.sick ? 'sick' : ''} ${acting ? 'acting' : ''} ${extraCls || ''}">
       ${srcs}${eqs}
       ${cardHTML(c.card.id, { size: 'field', cls: 'fc', power: p, champ: c,
@@ -1503,11 +1515,34 @@ function fitCardNames(root) {
     }
   });
   unifyFont(names);
-  const texts = root.querySelectorAll('.c-text');
+  const texts = root.querySelectorAll('.c-rules');
   texts.forEach(el => {
     el.style.fontSize = '';
     let size = parseFloat(getComputedStyle(el).fontSize);
-    const min = Math.max(7, size * 0.7);
+    const min = Math.max(6, size * 0.62);
+    while (el.scrollHeight > el.clientHeight + 1 && size > min) {
+      size -= 0.3;
+      el.style.fontSize = size + 'px';
+    }
+  });
+  unifyFont(texts);
+  // Evolution banners can wrap onto a third line and squeeze the rules box. Shrink the banner when that happens.
+  const evos = root.querySelectorAll('.c-evo');
+  evos.forEach(el => { el.style.fontSize = ''; });
+  root.querySelectorAll('.card.has-evo').forEach(card => {
+    const text = card.querySelector('.c-rules');
+    const evo = card.querySelector('.c-evo');
+    if (!text || !evo || !text.innerText.trim()) return;
+    let size = parseFloat(getComputedStyle(evo).fontSize);
+    const min = Math.max(5.5, size * 0.68);
+    while (text.scrollHeight > text.clientHeight + 1 && size > min) {
+      size -= 0.3;
+      evo.style.fontSize = size + 'px';
+    }
+  });
+  texts.forEach(el => {
+    let size = parseFloat(el.style.fontSize || getComputedStyle(el).fontSize);
+    const min = Math.max(6, size * 0.62);
     while (el.scrollHeight > el.clientHeight + 1 && size > min) {
       size -= 0.3;
       el.style.fontSize = size + 'px';
@@ -1787,7 +1822,7 @@ function screenCombat() {
                : evo.length ? `Click a glowing champion to EVOLVE it for a cost of ${d.evolveCost} (draws 1), or click the card again to play it for a cost of ${d.cost}`
                : d.type === 'champion' ? 'Drag it onto any empty zone, click an empty zone, or click the card again to summon it'
                : 'Drag it onto the field, or click the card again to play it';
-    } else if (ui.atk !== null) hint = 'Choose a target: the enemy commander or a suspended enemy champion';
+    } else if (ui.atk !== null) hint = 'Choose a target: the enemy commander or a suspended enemy champion or ally';
   } else if (g.turn === 1 && !g.over) hint = `${g.sides[1].name} is acting...`;
   const eHand = g.sides[1].hand.map(inst => {
     const arriving = ui.holdUids && ui.holdUids[inst.uid] ? ' arriving' : '';
@@ -2036,7 +2071,7 @@ function promptHTML() {
   }).join('');
   return `<div class="modal prompt">
     <h2>${def(atk).icon} ${def(atk).name} (${pa}) attacks your commander!</h2>
-    <p>Block with a Guard champion, or take ${pa} damage.</p>
+    <p>Block with a Guard champion or ally, or take ${pa} damage.</p>
     <div class="row">${btns}<button class="choice" data-act="block" data-i="-1"><div style="font-size:2rem">💔</div><b>Take the hit</b><span>-${pa} life</span></button></div>
   </div>`;
 }
@@ -2156,9 +2191,9 @@ function inspectHTML(ins) {
     const eqPow = eq.reduce((n, e) => n + (e.power || 0), 0);
     const kws = [];
     [d].concat(eq).forEach(c => (c.keywords || []).forEach(k => { if (!kws.includes(k)) kws.push(k); }));
-    const owner = ins.side === 0 ? 'Your champion' : 'Enemy champion';
+    const unit = typeLabel(d) === 'Ally' ? 'ally' : 'champion';
+    const owner = ins.side === 0 ? 'Your ' + unit : 'Enemy ' + unit;
     const state = [champ.suspended ? '💤 Suspended' : '✅ Active', champ.sick ? '🌱 Summoning sick' : ''].filter(Boolean).join(' &nbsp;·&nbsp; ');
-    const canAtk = ins.side === 0 && isMyTurn() && canAttack(g, 0, ins.idx);
     body = `
       <div class="istate">${owner} &nbsp;·&nbsp; ${state}</div>
       <div class="ibig">${bigCardHTML(id, { power: power(champ), size: 'xl' })}</div>
@@ -2181,9 +2216,8 @@ function inspectHTML(ins) {
             ${bigCardHTML(e.id, { size: 'md' })}
             <div class="ieffects">${effectLines(CARDS[e.id]).map(l => `<div>${l}</div>`).join('')}</div>
           </div>`).join('')}</div>`
-          : '<div class="inone">Nothing is attached to this champion.</div>'}
-      </div>
-      ${canAtk ? `<button class="btn big" data-act="beginattack" data-i="${ins.idx}">⚔️ Attack with this champion</button>` : ''}`;
+          : `<div class="inone">Nothing is attached to this ${unit}.</div>`}
+      </div>`;
   } else {
     body = `<div class="ibig">${bigCardHTML(id, { size: 'xl' })}</div>
       ${(d.keywords || []).length ? `<div class="ikw">${d.keywords.map(k => `<div>${KW_HELP[k]}</div>`).join('')}</div>` : ''}`;
@@ -2194,16 +2228,16 @@ function inspectHTML(ins) {
   </div>`;
 }
 
-// Plain-language list of what an attached card does for its champion.
+// Plain-language list of what an attached card does for its champion or ally.
 function effectLines(d) {
   const out = [];
-  if (d.power) out.push(`<b>+${d.power} Power</b> to the champion`);
+  if (d.power) out.push(`<b>+${d.power} Power</b> to the champion or ally`);
   (d.keywords || []).forEach(k => out.push('Grants ' + KW_HELP[k]));
   // triggered effects: spell out when they fire
   const text = (d.text || '').replace(/^\+\d+ Power\.\s*/, '').replace(/^Guard\.\s*/, '').replace(/^Evasive\.\s*/, '');
-  if (d.onAttack) out.push('<i>When the champion attacks:</i> ' + text.replace(/^On attack:\s*/i, ''));
-  else if (d.onHitCommander) out.push('<i>When the champion damages a commander:</i> ' + text.replace(/^.*?commander:\s*/i, ''));
-  else if (d.onDestroy) out.push('<i>When the champion is destroyed:</i> ' + text.replace(/^When destroyed:\s*/i, ''));
+  if (d.onAttack) out.push('<i>When the champion or ally attacks:</i> ' + text.replace(/^On attack:\s*/i, ''));
+  else if (d.onHitCommander) out.push('<i>When the champion or ally damages a commander:</i> ' + text.replace(/^.*?commander:\s*/i, ''));
+  else if (d.onDestroy) out.push('<i>When the champion or ally is destroyed:</i> ' + text.replace(/^When destroyed:\s*/i, ''));
   return out;
 }
 

@@ -11,10 +11,16 @@
   --champion: #c2793f;
   --spell: #2f7bbf;
   --equipment: #3fa07a;
-  --fh: clamp(80px, min(15vh, calc((100vw - 560px) / 3)), 170px);   /* field card height (also the square zone size) */
+  --fh: clamp(72px, min(12.4vh, calc((100vw - 560px) / 3)), 140px);   /* field card height (also the square zone size) */
   --fw: calc(var(--fh) * 0.714);
   --hh: clamp(160px, 23vh, 250px);       /* hand card height */
   --hw: calc(var(--hh) * 0.72);
+}
+@media (max-height: 900px) {
+  :root {
+    --fh: clamp(64px, min(10.8vh, calc((100vw - 560px) / 3)), 112px);
+    --hh: clamp(140px, 20vh, 200px);
+  }
 }
 
 * { box-sizing: border-box; }
@@ -212,7 +218,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 
 /* Field: 2 rows x 3 columns. Left 2x2 = champion zones; right column = Deck and Void */
 /* Each zone is a square cell (fh x fh) so a champion rotated a full 90 degrees still fits. */
-.field { display: grid; grid-template-columns: repeat(3, var(--fh)); grid-template-rows: repeat(2, var(--fh)); gap: 18px 22px; }
+.field { display: grid; grid-template-columns: repeat(3, var(--fh)); grid-template-rows: repeat(2, var(--fh)); gap: 38px 22px; padding-top: 38px; }
 .cell { width: var(--fh); height: var(--fh); display: flex; align-items: center; justify-content: center; position: relative; }
 .slot, .zone { border-radius: 8px; position: relative; }
 .slot, .zone { width: var(--fw); height: var(--fh); }
@@ -377,6 +383,21 @@ body.atk-mode .noatk, body.atk-mode .noatk * {
 }
 .stack.ready .fc { box-shadow: 0 0 10px rgba(76,195,138,.7); }
 .stack.ready:hover { transform: translateY(-4px); }
+/* Attack box sits in the gap above the zone and starts an attack. */
+.atkbtn {
+  position: absolute; left: 50%; bottom: calc(100% + 4px); z-index: 36;
+  min-width: 78px; height: 32px; margin: 0; padding: 0 12px;
+  display: grid; place-items: center;
+  border-radius: 6px; border: 2px solid #f2c14e;
+  background: #2a2114; color: #ffe7a3;
+  box-shadow: 0 2px 8px rgba(0,0,0,.55);
+  transform: translateX(-50%);
+  opacity: 0; pointer-events: none;
+  font-size: 14px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; line-height: 1;
+}
+.cell:hover .atkbtn, .atkbtn.show, .atkbtn:focus-visible { opacity: 1; pointer-events: auto; }
+.atkbtn:hover, .atkbtn:focus-visible { background: #4a3514; color: #fff4cc; }
+.atkbtn.coachglow { outline: 3px solid #ffe08a; outline-offset: 2px; animation: coachpulse 1s ease-in-out infinite; }
 .stack.picked { transform: translateY(-6px); }
 .stack.picked .fc { box-shadow: 0 0 16px var(--gold); }
 .stack.target .fc { box-shadow: 0 0 16px var(--gold); }
@@ -508,7 +529,7 @@ body.carddrag .hand .hc:hover { transform: none; margin: 0 -6px; }
      [      art box        ]
      TYPE LINE        keywords
      [ effect / description ]
-                     [power]   power square overlaps the effect box, in the card corner
+                     [power]   power square sits inside the effect box, at the bottom-right
    Everything inside is sized in em, so a size class only sets --cw (card width)
    and --k (text scale). Cards are always 5:7.
    ===================================================================== */
@@ -546,8 +567,11 @@ body.carddrag .hand .hc:hover { transform: none; margin: 0 -6px; }
 .c-rar { font-size: 1.1em; } .c-rar.common { color: #c8c8d4; } .c-rar.uncommon { color: var(--blue); } .c-rar.rare { color: var(--gold); }
 
 .c-text { position: relative; flex: 1; min-width: 0; min-height: 0; overflow: hidden; padding: .22em .4em .32em; border-radius: .45em; border: .1em solid rgba(0,0,0,.6);
-  background: linear-gradient(#ebe4d3, #d5cbb4); color: #231c31; font-size: .74em; line-height: 1.32; }
-.c-pow-slot { float: right; width: 2.7em; height: 100%; shape-outside: inset(calc(100% - 2.7em) 0 0 0); pointer-events: none; }
+  background: linear-gradient(#ebe4d3, #d5cbb4); color: #231c31; font-size: .74em; line-height: 1.32;
+  display: flex; align-items: stretch; gap: .28em; }
+/* Power sits inside the effect box, beside the rules, so it cannot cover the text. */
+.c-rules { flex: 1; min-width: 0; min-height: 0; overflow: hidden; }
+.c-text .c-pow { position: static; align-self: flex-end; flex: 0 0 auto; font-size: 1.35em; }
 .c-evo { padding: .22em .5em .28em; border-radius: .4em; background: rgba(9,52,66,.92); border: .08em solid rgba(127,227,255,.4); color: #9cecff; font-size: .7em; font-weight: 700; line-height: 1.3; }
 /* Evolve banners take a line, so those cards tighten spacing and keep the full art box. */
 .card.has-evo { gap: .12em; }

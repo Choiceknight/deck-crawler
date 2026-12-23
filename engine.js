@@ -295,7 +295,7 @@ function canPlay(g, s, hi) {
   var card = g.sides[s].hand[hi];
   if (!card) return { ok: false, reason: 'No such card' };
   var d = CARDS[card.id];
-  if (d.type === 'champion' && g.sides[s].field.indexOf(null) < 0) return { ok: false, reason: 'No free Champion zone' };
+  if (d.type === 'champion' && g.sides[s].field.indexOf(null) < 0) return { ok: false, reason: 'No free champion or ally zone' };
   var t = targetsFor(g, s, d);
   if (t && t.length === 0) return { ok: false, reason: 'No valid target' };
   return { ok: true };
