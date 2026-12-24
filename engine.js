@@ -44,6 +44,7 @@ function newSide(i, cfg) {
     deck: shuffleArr(cfg.deck.slice()),
     hand: [], void: [],
     field: [null, null, null, null],
+    replaced: false,                   // one replace per turn
     aggr: cfg.aggr || 1,
   };
 }
@@ -215,6 +216,7 @@ function startTurn(g, s) {
   me.ward = false;
   g.sides.forEach(function (sd) { sd.field.forEach(function (c) { if (c) c.buff = 0; }); });
   me.field.forEach(function (c) { if (c) { c.suspended = false; c.sick = false; } });
+  me.replaced = false;
   if (!g.firstTurn) draw(g, s, 1);
   g.firstTurn = false;
   log(g, '--- ' + me.name + "'s turn (" + memOf(g, s) + ' memory) ---');
@@ -290,12 +292,40 @@ function targetsFor(g, s, d) {
   return out;
 }
 
+// A champion or ally may take an occupied zone once per turn. The old unit returns to hand.
+function canReplace(g, s, hi) {
+  if (g.over || g.turn !== s) return false;
+  var me = g.sides[s];
+  if (me.replaced) return false;
+  var card = me.hand[hi];
+  if (!card || CARDS[card.id].type !== 'champion') return false;
+  return me.field.some(function (c) { return !!c; });
+}
+
+function bounceChamp(g, s, i) {
+  var side = g.sides[s], c = side.field[i];
+  if (!c) return;
+  var d = def(c);
+  side.field[i] = null;
+  c.equips.forEach(function (e) { side.void.push(e); });
+  (c.sources || []).forEach(function (e) { side.void.push(e); });
+  if (side.hand.length < RULES.HAND_MAX) {
+    side.hand.push(c.card);
+    log(g, d.name + ' returns to hand.');
+  } else {
+    side.void.push(c.card);
+    log(g, d.name + ' goes to the Void. The hand is full.');
+  }
+}
+
 function canPlay(g, s, hi) {
   if (g.over || g.turn !== s) return { ok: false, reason: 'Not your turn' };
   var card = g.sides[s].hand[hi];
   if (!card) return { ok: false, reason: 'No such card' };
   var d = CARDS[card.id];
-  if (d.type === 'champion' && g.sides[s].field.indexOf(null) < 0) return { ok: false, reason: 'No free champion or ally zone' };
+  if (d.type === 'champion' && g.sides[s].field.indexOf(null) < 0 && !canReplace(g, s, hi)) {
+    return { ok: false, reason: g.sides[s].replaced ? 'You already replaced a champion or ally this turn' : 'No free champion or ally zone' };
+  }
   var t = targetsFor(g, s, d);
   if (t && t.length === 0) return { ok: false, reason: 'No valid target' };
   return { ok: true };
@@ -315,8 +345,10 @@ function playCard(g, s, hi, target) {
     if (!okT) return { ok: false, reason: 'Invalid target' };
   }
   if (d.type === 'champion' && target) {
-    if (target.s !== s || target.i < 0 || target.i >= me.field.length || me.field[target.i])
-      return { ok: false, reason: 'That zone is not empty' };
+    if (target.s !== s || target.i < 0 || target.i >= me.field.length)
+      return { ok: false, reason: 'That zone is not yours' };
+    if (me.field[target.i] && !canReplace(g, s, hi))
+      return { ok: false, reason: me.replaced ? 'You already replaced a champion or ally this turn' : 'That zone is not empty' };
   }
   me.hand.splice(hi, 1);
   spend(g, s, d.cost);
@@ -324,6 +356,12 @@ function playCard(g, s, hi, target) {
 
   if (d.type === 'champion') {
     var slot = (target && target.s === s) ? target.i : me.field.indexOf(null);
+    if (slot < 0) slot = me.field.findIndex(function (c) { return !!c; });
+    if (me.field[slot]) {
+      log(g, me.name + ' replaces ' + def(me.field[slot]).name + '.');
+      bounceChamp(g, s, slot);
+      me.replaced = true;
+    }
     // sick = summoning sickness: cannot attack until the start of its owner's next turn
     var champ = { uid: card.uid, card: card, equips: [], sources: [], suspended: false, buff: 0, sick: true };
     me.field[slot] = champ;

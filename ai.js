@@ -165,7 +165,20 @@ AI.scorePlay = function (g, s, hi) {
       var w = weakestChamp(g, opp(s));
       if (!w) sc -= 2;
     }
-    return { score: sc + d.cost * 0.3, target: null };
+    var target = null;
+    if (me.field.indexOf(null) < 0) {
+      if (!canReplace(g, s, hi)) return null;
+      var best = null;
+      me.field.forEach(function (c, i) {
+        if (!c) return;
+        var gain = d.power - power(c) - c.equips.length * 1.2 - ((c.sources || []).length * 0.8);
+        if (!best || gain > best.gain) best = { gain: gain, i: i };
+      });
+      if (!best || best.gain < 1) return null;
+      sc = best.gain + d.cost * 0.2;
+      target = { s: s, i: best.i };
+    }
+    return { score: sc + d.cost * 0.3, target: target };
   }
   if (d.type === 'equipment') {
     var r = AI.targeted(g, s, d.id, d, targets);

@@ -11,7 +11,10 @@ const rand = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
 const pick = a => a[Math.floor(Math.random() * a.length)];
 let SPEED = 1; // animation speed multiplier (set to ~0.05 to fast-forward in tests)
 const PACE = 0.9; // all timed animations and waits run 10% faster than the previous build
-const sleep = ms => new Promise(r => setTimeout(r, ms * SPEED * PACE));
+let FOE_FAST = false; // opponent turn plays at double speed when the 2x toggle is on
+function foePace() { return FOE_FAST && G && G.g && G.g.turn === 1 ? 0.5 : 1; }
+function playPace() { return SPEED * PACE * foePace(); }
+const sleep = ms => new Promise(r => setTimeout(r, ms * playPace()));
 
 let G = null;     // run state
 let fxQ = [];
@@ -57,15 +60,16 @@ function dealTutorialHand() {
 }
 
 const TUTO_FOCUS = {
-  paladin: { champ: 'pal1', equip: 'pal_blade', spell: 'heal', evolve: 'pal2' },
-  mage: { champ: 'mag1', equip: 'mag_staff', spell: 'mag_arcane', evolve: 'mag2' },
-  shinobi: { champ: 'shi1', equip: 'shi_katana', spell: 'shi_flurry', evolve: 'shi2' },
+  paladin: { champ: 'pal1', ally: 'pal_squire', equip: 'pal_blade', spell: 'heal', evolve: 'pal2' },
+  mage: { champ: 'mag1', ally: 'mag_imp', equip: 'mag_staff', spell: 'mag_arcane', evolve: 'mag2' },
+  shinobi: { champ: 'shi1', ally: 'shi_scout', equip: 'shi_katana', spell: 'shi_flurry', evolve: 'shi2' },
 };
 const COACH = [
   { title: 'Welcome', spot: 'cmdr0', text: 'You are the commander. Your life is the glowing bar under your portrait. Reduce the enemy commander to 0 life to win. If your life hits 0, you lose.' },
   { title: 'The field', spot: 'zones', text: 'Each side has 4 champion and ally zones, a deck and a void. The glowing zones are your deck and void. Played cards that leave the field go to the void. When the deck runs out, the void is shuffled back into the deck.' },
   { title: 'Memory', spot: 'gauge', text: 'The glowing gauge in the middle is memory. A battle starts at 0. Playing a card spends its cost and slides the marker toward your opponent. If the marker crosses 0, your turn ends and the opponent starts with the overflow.' },
-  { title: 'Play a champion', wait: 'summon', focus: 'champ', text: 'Play the glowing champion. Drag it onto any of your four zones, or click it and then click it again. Allies are played the same way. A card that costs more than your memory can still be played: the extra cost is handed to the opponent and your turn ends.' },
+  { title: 'Cancel', wait: 'cancel', focus: 'champ', text: 'Click the glowing champion to select it. If you decide not to play a card, right-click to cancel. The card stays in your hand.' },
+  { title: 'Play a champion', wait: 'summon', focus: 'champ', text: 'Play the glowing champion. Drag it onto any of your four zones, or click it and then click it again. Allies are played the same way. Right-click to cancel if you decide not to play it. A card that costs more than your memory can still be played: the extra cost is handed to the opponent and your turn ends.' },
   { title: 'Summoning sickness', spot: 'sick', text: 'When a champion or ally is first played they cannot attack due to summoning sickness.' },
   { title: 'Attack', wait: 'attack', needTurn: true, spot: 'ready', text: 'When your champion or ally is ready, hover the glowing champion or ally and click the Attack box that appears above it. Then click the enemy commander or a suspended enemy champion or ally.' },
   { title: 'Guard and blocking', text: 'A Guard champion or ally can block an attack aimed at its commander, but only while it is untapped. If a blocker is offered, you choose whether to block or take the hit.' },
@@ -73,8 +77,11 @@ const COACH = [
   { title: 'Equipment', wait: 'equip', needTurn: true, focus: 'equip', text: 'Equip the glowing card. Drag it onto one of your champions or allies, or select it and click that champion or ally. Equipment adds power and stays attached. A champion or ally can hold 2 pieces.' },
   { title: 'Spells', wait: 'spell', needTurn: true, focus: 'spell', text: 'Play the glowing spell. Drag it onto the field, or click it twice. A spell has an instant effect and then goes to the void.' },
   { title: 'Evolve', wait: 'evolve', needTurn: true, focus: 'evolve', text: 'Evolve with the glowing Elite. If your Rookie is on the field, play the Elite onto it. Evolving costs less than playing the card normally, keeps its equipment, and draws a card.' },
+  { title: 'Replace', wait: 'replace', needTurn: true, focus: 'ally', text: 'Once each turn, you can replace a champion or ally. Play the glowing ally onto an occupied zone, or drag it onto that unit. The old card returns to your hand and is not destroyed. Its equipment and earlier stages go to the void. The new card enters with summoning sickness.' },
   { title: 'Card icons', demo: 'icons', text: 'Icons sit on the type line.' },
-  { title: 'Reading cards', wait: 'inspect', spot: 'minefield', text: 'Click the glowing champion or ally on the field, or right-click any card, to open the zoom window. That window shows the card details. Hover a card to preview it on the right.' },
+  { title: 'Reading cards', wait: 'inspect', spot: 'minefield', text: 'Click the glowing champion or ally on the field, or right-click any card, to open the zoom window. That window shows the card details.' },
+  { title: 'Turn log', spot: 'log', text: 'The Turn log sits beside your commander. It records what happens each turn, including plays, attacks, and damage.' },
+  { title: 'Opponent speed', wait: 'foespeed', spot: 'foespeed', text: 'The 2x Speed button is under the opponent commander. Click the glowing button to play the opponent\'s turn at double speed. Click it again later to return to normal speed.' },
   { title: 'Passing', wait: 'pass', needTurn: true, spot: 'pass', text: 'Click the glowing Pass button, or press E, when you are done. The opponent then starts their turn with 3 memory.' },
   { title: 'The run', text: 'A real run is a map that moves left to right. Each act has fights, elites, campfires, and a boss. Later acts stay hidden until you reach them. Beating fights earns Temporal Essence, which shops accept. At a campfire you can rest to heal, recruit new cards into your deck, or purge a card you no longer want.' },
   { title: 'Your turn', free: true, text: 'That covers the rules. Finish this practice battle, or leave from the menu when you are ready. Good luck.' },
@@ -114,25 +121,31 @@ function coachOwnChamp() {
 function coachTaskDone(s) {
   if (!s || !s.wait) return false;
   const id = coachFocusId(s.focus);
+  if (s.wait === 'cancel') return !!(G.coach && G.coach.canceled);
   if (s.wait === 'summon') return coachFieldHas(id);
   if (s.wait === 'equip') return coachEquipped(id);
   if (s.wait === 'spell') return coachInVoid(id);
   if (s.wait === 'evolve') return coachFieldHas(id);
+  if (s.wait === 'replace') return !!(G.coach && G.coach.replaced);
   if (s.wait === 'attack') return !!(G.coach && G.coach.attacked);
   if (s.wait === 'inspect') return !!(G.coach && G.coach.inspected);
   if (s.wait === 'pass') return !!(G.coach && G.coach.passed);
+  if (s.wait === 'foespeed') return !!(G.coach && G.coach.foespeed);
   return false;
 }
 function coachTaskOpen(s) {
   if (!s || !s.wait) return true;
   const id = coachFocusId(s.focus);
+  if (s.wait === 'cancel') return coachHandIndex(id) >= 0;
   if (s.wait === 'summon') return coachHandIndex(id) >= 0 || coachFieldHas(id);
   if (s.wait === 'equip') return (coachHandIndex(id) >= 0 && coachOwnChamp() >= 0) || coachEquipped(id);
   if (s.wait === 'spell') return coachHandIndex(id) >= 0 || coachInVoid(id);
   if (s.wait === 'evolve') return (coachHandIndex(id) >= 0 && evolveTargets(G.g, 0, coachHandIndex(id)).length > 0) || coachFieldHas(id);
+  if (s.wait === 'replace') return coachOwnChamp() >= 0;
   if (s.wait === 'attack') return coachOwnChamp() >= 0;
   if (s.wait === 'inspect') return coachOwnChamp() >= 0;
   if (s.wait === 'pass') return true;
+  if (s.wait === 'foespeed') return true;
   return true;
 }
 function coachCatchUp() {
@@ -157,7 +170,7 @@ function coachCatchUp() {
 function coachAllowsHand(i) {
   if (!coachOn() || coachStep().free) return true;
   const s = coachStep();
-  if (!s.wait || (s.wait !== 'summon' && s.wait !== 'equip' && s.wait !== 'spell' && s.wait !== 'evolve')) return false;
+  if (!s.wait || (s.wait !== 'cancel' && s.wait !== 'summon' && s.wait !== 'equip' && s.wait !== 'spell' && s.wait !== 'evolve' && s.wait !== 'replace')) return false;
   if (s.needTurn && !isMyTurn()) return false;
   const id = coachFocusId(s.focus);
   const inst = G.g.sides[0].hand[i];
@@ -176,6 +189,7 @@ function coachAllowsSlot(side, idx) {
   if (s.wait === 'summon' && G.ui.sel !== null && coachAllowsHand(G.ui.sel)) return side === 0 && !c;
   if (s.wait === 'evolve' && G.ui.sel !== null && coachAllowsHand(G.ui.sel)) return side === 0 && evolveTargets(G.g, 0, G.ui.sel).indexOf(idx) >= 0;
   if (s.wait === 'equip' && G.ui.sel !== null && coachAllowsHand(G.ui.sel)) return side === 0 && !!c;
+  if (s.wait === 'replace' && G.ui.sel !== null && coachAllowsHand(G.ui.sel)) return side === 0 && !!c;
   if (!s.wait && (s.spot === 'sick' || s.spot === 'susp' || s.spot === 'minefield')) return side === 0 && !!c;
   return false;
 }
@@ -184,6 +198,7 @@ function coachNote() {
   if (!s || !s.wait) return '';
   if (s.needTurn && G.g && G.g.turn !== 0) return 'Wait for your turn, then finish this task.';
   if (s.wait === 'attack' && coachReadyChamp() < 0) return 'Wait until your champion or ally can attack.';
+  if (s.wait === 'foespeed') return 'Click the glowing 2x Speed button under the opponent commander.';
   return 'Finish this task to continue.';
 }
 function iconLessonHTML() {
@@ -220,7 +235,10 @@ function coachAdvance(kind) {
   if (!s || s.wait !== kind) return;
   if (kind === 'inspect') G.coach.inspected = true;
   if (kind === 'pass') G.coach.passed = true;
+  if (kind === 'foespeed') G.coach.foespeed = true;
   if (kind === 'attack') G.coach.attacked = true;
+  if (kind === 'replace') G.coach.replaced = true;
+  if (kind === 'cancel') G.coach.canceled = true;
   if (G.coach.step < COACH.length - 1) G.coach.step++;
   else G.coach = null;
   coachCatchUp();
@@ -393,9 +411,9 @@ function turnBanner(mine) {
   const el = document.createElement('div');
   el.className = 'turnbanner ' + (mine ? 'mine' : 'foe');
   el.innerHTML = '<span>' + name + '</span>';
-  el.style.setProperty('--dur', (2.15 * SPEED * PACE) + 's');
+  el.style.setProperty('--dur', (2.15 * playPace()) + 's');
   document.body.appendChild(el);
-  setTimeout(() => el.remove(), 2200 * SPEED * PACE);
+  setTimeout(() => el.remove(), 2200 * playPace());
 }
 
 const uiG = () => G.g;
@@ -494,7 +512,10 @@ function clickHand(i) {
   ui.atk = null;
   if (ui.sel === i) {
     if (!d.target) {
+      if (coachOn() && coachStep().wait === 'cancel') { showToast('Right-click to cancel'); return; }
       if (coachOn() && coachStep().wait === 'evolve') { showToast('Play it onto your glowing champion to evolve'); return; }
+      if (coachOn() && coachStep().wait === 'replace') { showToast('Play it onto a champion or ally to replace it'); return; }
+      if (d.type === 'champion' && g.sides[0].field.indexOf(null) < 0) { showToast('Click a champion or ally to replace it'); return; }
       if (chk.ok) doPlay(i, null);     // confirm a normal play
       else showToast(chk.reason + ' (click a glowing champion to evolve instead)');
     } else { ui.sel = null; render(); } // cancel targeting
@@ -587,7 +608,7 @@ async function playEvolveCinematic(fromId, toId) {
   const el = document.createElement('div');
   const kind = to.stage === 'hero' ? 'hero' : 'elite';
   el.className = 'evocine play ' + evolveTheme(to) + ' ' + kind;
-  el.style.setProperty('--cine-dur', (3 * SPEED * PACE) + 's');
+  el.style.setProperty('--cine-dur', (3 * playPace()) + 's');
   el.innerHTML = evolveCineHTML(fromId, toId);
   el.style.left = box.left + 'px';
   el.style.top = box.top + 'px';
@@ -616,19 +637,26 @@ async function doEvolve(hi, slot) {
 }
 
 async function doPlay(i, target) {
+  if (coachOn() && coachStep().wait === 'cancel') { showToast('Right-click to cancel'); return; }
   const g = G.g;
   const d = CARDS[g.sides[0].hand[i].id];
-  if (d.type === 'champion' && target && (target.s !== 0 || g.sides[0].field[target.i])) {
-    showToast('That zone is not empty');
+  if (d.type === 'champion' && target && target.s !== 0) {
+    showToast('That zone is not yours');
     return;
   }
+  if (d.type === 'champion' && target && g.sides[0].field[target.i] && !canReplace(g, 0, i)) {
+    showToast(g.sides[0].replaced ? 'You already replaced a champion or ally this turn' : 'That zone is not empty');
+    return;
+  }
+  const replacing = !!(d.type === 'champion' && target && g.sides[0].field[target.i]);
   G.ui.last = { id: d.id, equips: [], who: 'You' };
   clearSel();
   await animatePlay(0, i, target, null);
   const mark = beginMotion();
   const r = playCard(g, 0, i, target);
   if (!r.ok) { showToast(r.reason); return; }
-  if (d.type === 'champion') coachAdvance('summon');
+  if (replacing) coachAdvance('replace');
+  else if (d.type === 'champion') coachAdvance('summon');
   else if (d.type === 'equipment') coachAdvance('equip');
   else coachAdvance('spell');
   await afterPlayerAction(mark);
@@ -648,6 +676,10 @@ function clickSlot(side, idx) {
       const d = CARDS[g.sides[0].hand[ui.sel].id];
       if (side === 0 && evolveTargets(g, 0, ui.sel).includes(idx)) { doEvolve(ui.sel, idx); return; }
       if (d.type === 'champion' && side === 0 && !c) { doPlay(ui.sel, { s: 0, i: idx }); return; }
+      if (d.type === 'champion' && side === 0 && c && canReplace(g, 0, ui.sel) && !(coachOn() && coachStep().wait === 'evolve')) {
+        doPlay(ui.sel, { s: 0, i: idx });
+        return;
+      }
       const ts = targetsFor(g, 0, d);
       if (ts && ts.some(t => t.s === side && t.i === idx)) { doPlay(ui.sel, { s: side, i: idx }); return; }
     } else if (ui.atk !== null && side === 1 && c && c.suspended) {
@@ -703,7 +735,7 @@ function flyArrow(fromEl, toEl, kind) {
 
   const L = trail.getTotalLength();
   const TAIL = Math.min(L, 220);                               // visible length of the comet tail
-  const flight = Math.max(1, 700 * SPEED * PACE), hold = Math.max(1, 450 * SPEED * PACE);
+  const flight = Math.max(1, 700 * playPace()), hold = Math.max(1, 450 * playPace());
   const ease = t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 
   return new Promise(resolve => {
@@ -722,11 +754,11 @@ function flyArrow(fromEl, toEl, kind) {
       if (t < 1) { requestAnimationFrame(frame); return; }
       // landed: impact ring, then fade out
       ring.setAttribute('opacity', 1);
-      ring.animate([{ r: 10, opacity: 1 }, { r: 60, opacity: 0 }], { duration: Math.max(1, 450 * SPEED * PACE), fill: 'forwards' });
+      ring.animate([{ r: 10, opacity: 1 }, { r: 60, opacity: 0 }], { duration: Math.max(1, 450 * playPace()), fill: 'forwards' });
       setTimeout(() => {
-        g.style.transition = `opacity ${Math.max(1, 250 * SPEED * PACE)}ms`;
+        g.style.transition = `opacity ${Math.max(1, 250 * playPace())}ms`;
         g.style.opacity = 0;
-        setTimeout(() => { g.remove(); resolve(); }, Math.max(1, 260 * SPEED * PACE));
+        setTimeout(() => { g.remove(); resolve(); }, Math.max(1, 260 * playPace()));
       }, hold);
     }
     requestAnimationFrame(frame);
@@ -753,7 +785,7 @@ function flyCard(id, fromEl, toEl, mode, slow) {
   const sB = mode === 'spell' ? 1.05 : Math.max(0.3, Math.min(0.9, b.h / H));
   const T = (p, s, rot, dy) => `translate(${p.x - W / 2}px, ${p.y - H / 2 + (dy || 0)}px) scale(${s}) rotate(${rot || 0}deg)`;
   const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
-  const k = (slow ? 1.35 : 1) * SPEED * ANIM, dur = ms => Math.max(1, ms * k);
+  const k = (slow ? 1.35 : 1) * SPEED * ANIM * foePace(), dur = ms => Math.max(1, ms * k);
   const dir = b.x >= a.x ? 1 : -1;
   const fly = el.animate([
     { transform: T(a, sA, -6 * dir), opacity: 0.9 },
@@ -860,7 +892,7 @@ function flyMotion(id, from, toEl, faceDown, kind) {
   const endScale = kind === 'tovoid' ? 0.28 : Math.max(0.42, Math.min(1, (dest.h || H) / H));
   const T = (p, s, rot) => 'translate(' + (p.x - W / 2) + 'px, ' + (p.y - H / 2) + 'px) scale(' + s + ') rotate(' + (rot || 0) + 'deg)';
   const mid = { x: (from.x + dest.x) / 2, y: Math.min(from.y, dest.y) - 46 };
-  const dur = Math.max(1, (kind === 'tovoid' ? 624 : 552) * SPEED * PACE);
+  const dur = Math.max(1, (kind === 'tovoid' ? 624 : 552) * playPace());
   const fly = el.animate([
     { transform: T(from, startScale, kind === 'draw' ? -8 : 6), opacity: 0.95 },
     { transform: T(mid, Math.max(startScale, endScale) * 1.08, 0), opacity: 1, offset: 0.55 },
@@ -1012,7 +1044,7 @@ function playHitFx(x, y, dx, dy) {
   fx.style.setProperty('--hit-ang', (ang + 90) + 'deg');
   fx.innerHTML = '<i class="slash"></i><i class="slash alt"></i><i class="ring"></i><i class="spark a"></i><i class="spark b"></i><i class="spark c"></i>';
   document.body.appendChild(fx);
-  setTimeout(() => { if (fx.parentNode) fx.remove(); }, Math.max(1, 560 * SPEED * PACE));
+  setTimeout(() => { if (fx.parentNode) fx.remove(); }, Math.max(1, 560 * playPace()));
 }
 
 function cornerStrike(from, to) {
@@ -1061,7 +1093,7 @@ async function animateBlockSuspend(clone) {
     { transform: 'scale(1.08) rotate(0deg)', filter: 'brightness(1.45) drop-shadow(0 0 16px #9ad4ff)' },
     { transform: 'scale(1.16) rotate(62deg)', filter: 'brightness(1.7) drop-shadow(0 0 22px #f2c14e)', offset: 0.55 },
     { transform: 'scale(1.08) rotate(90deg)', filter: 'brightness(.72) saturate(.7) drop-shadow(0 0 14px rgba(120,190,255,.85))' }
-  ], { duration: Math.max(1, 560 * SPEED * PACE), easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'forwards' });
+  ], { duration: Math.max(1, 560 * playPace()), easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'forwards' });
   await anim.finished.catch(() => {});
   clone.style.transform = 'scale(1.08) rotate(90deg)';
   clone.style.filter = 'brightness(.72) saturate(.7) drop-shadow(0 0 14px rgba(120,190,255,.85))';
@@ -1086,7 +1118,7 @@ function bumpTarget(el, dx, dy) {
     { transform: 'translate(0, 0)' + base, filter: rest },
     { transform: 'translate(' + (nx * 16) + 'px, ' + (ny * 16) + 'px)' + base, filter: 'brightness(1.85)', offset: 0.32 },
     { transform: 'translate(0, 0)' + base, filter: rest }
-  ], { duration: Math.max(1, 280 * SPEED * PACE), easing: 'ease-out' });
+  ], { duration: Math.max(1, 280 * playPace()), easing: 'ease-out' });
   return anim.finished.catch(() => {}).then(() => {
     el.classList.remove('struck');
     if (held) el.style.transform = 'scale(1.08) rotate(90deg)';
@@ -1113,7 +1145,7 @@ async function animateStrike(side, idx, hitEl) {
   const to = hitEl.getBoundingClientRect();
   const strike = cornerStrike(from, to);
   const wind = 22;
-  const pace = SPEED * PACE;
+  const pace = playPace();
   const pose = (x, y, scale, rot) => 'translate(' + x + 'px, ' + y + 'px) rotate(' + rot + 'deg) scale(' + scale + ')';
   const move = (x, y, scale, rot, ms, easing) => wrap.animate([
     { transform: wrap.style.transform || pose(0, 0, 1, 0) },
@@ -1411,10 +1443,11 @@ function fieldHTML(s) {
       else if (sel && targets && targets.some(t => t.s === s && t.i === i)) cls = 'target';
       else if (s === 0 && c && canAttack(g, 0, i) && ui.atk === i) cls = 'picked';
       else if (s === 0 && c && canAttack(g, 0, i) && !sel) cls = 'ready';
+      else if (s === 0 && c && ui.sel !== null && canReplace(g, 0, ui.sel) && !evoSlots.includes(i)) cls = 'target';
       else if (s === 1 && c && c.suspended && ui.atk !== null) cls = 'target atk';
     }
     if (!c) {
-      const place = sel && sel.type === 'champion' && s === 0 && isMyTurn() && canPlay(g, 0, ui.sel).ok;
+      const place = sel && sel.type === 'champion' && s === 0 && isMyTurn() && canPlay(g, 0, ui.sel).ok && !(coachOn() && coachStep().wait === 'replace');
       const glow = coachOn() && coachStep().wait === 'summon' && s === 0 && isMyTurn() ? ' coachglow' : '';
       return `<div class="cell" data-act="slot" data-s="${s}" data-i="${i}"><div class="slot ${place ? 'target' : ''}${glow}">${place ? 'Place' : ''}</div></div>`;
     }
@@ -1426,18 +1459,18 @@ function fieldHTML(s) {
       else if (s === 0 && (spot === 'minefield' || wait === 'inspect')) cls += ' coachglow';
       else if (s === 0 && wait === 'evolve' && ui.sel !== null && evolveTargets(g, 0, ui.sel).includes(i)) cls += ' coachglow';
       else if (s === 0 && wait === 'equip' && ui.sel !== null) cls += ' coachglow';
+      else if (s === 0 && wait === 'replace' && ui.sel !== null && coachAllowsHand(ui.sel)) cls += ' coachglow';
     }
     return champHTML(c, s, i, cls);
   };
   cells.push(slotCell(0), slotCell(1),
     zoneHTML('Deck', sd.deck.length, 'deck' + (coachOn() && coachStep().spot === 'zones' && s === 0 ? ' coachglow' : ''), `data-fx="deck${s}"`),
     slotCell(2), slotCell(3),
-    zoneHTML('Void', sd.void.length, 'void' + (coachOn() && coachStep().spot === 'zones' && s === 0 ? ' coachglow' : ''), `data-act="void" data-s="${s}"`,
-      sd.void.length ? `<div class="vtop">${CARDS[sd.void[sd.void.length - 1].id].icon}</div>` : ''));
+    zoneHTML('Void', sd.void.length, 'void' + (coachOn() && coachStep().spot === 'zones' && s === 0 ? ' coachglow' : ''), `data-act="void" data-s="${s}"`));
   return `<div class="field">${cells.join('')}</div>`;
 }
 
-function gaugeHTML() {
+function gaugeHTML(hint) {
   const g = G.g, ui = G.ui;
   let preview = null;
   if (ui.sel !== null && isMyTurn()) {
@@ -1455,7 +1488,7 @@ function gaugeHTML() {
     cells += `<div class="gcw${v === 0 ? ' iszero' : ''}${v === RULES.MEM_MAX ? ' sideme' : ''}${v === -RULES.MEM_MAX ? ' sidefoe' : ''}">
       <div class="ptr ${here ? 'here' : ghost ? 'ghost' : ''}">${here ? '▼' : ghost ? '▽' : ''}</div>
       <div class="gc ${side} ${here ? 'on' : ''}">${Math.abs(v)}</div>
-      ${v === 0 ? `<button class="btn end passbtn${coachOn() && coachStep().wait === 'pass' && isMyTurn() ? ' coachglow' : ''}" data-act="pass" ${isMyTurn() && (!coachOn() || coachStep().free || coachStep().wait === 'pass') ? '' : 'disabled'}>PASS</button>` : ''}
+      ${v === 0 ? `<button class="btn end passbtn${coachOn() && coachStep().wait === 'pass' && isMyTurn() ? ' coachglow' : ''}" data-act="pass" ${isMyTurn() && (!coachOn() || coachStep().free || coachStep().wait === 'pass') ? '' : 'disabled'}>PASS</button>${hint ? `<div class="hint">💡 ${hint}</div>` : ''}` : ''}
       ${v === RULES.MEM_MAX ? '<div class="glabel me">YOU</div>' : ''}
       ${v === -RULES.MEM_MAX ? '<div class="glabel foe">ENEMY</div>' : ''}
     </div>`;
@@ -1590,14 +1623,62 @@ function showChipPop(chip) {
   pop.style.top = top + 'px';
 }
 
+function hideReplacePop() {
+  const pop = document.getElementById('replace-pop');
+  if (pop) pop.hidden = true;
+}
+function showReplacePop(html, x, y, beside) {
+  const pop = document.getElementById('replace-pop');
+  if (!pop) return;
+  pop.innerHTML = html;
+  pop.hidden = false;
+  const w = pop.offsetWidth, h = pop.offsetHeight;
+  let left = beside ? x + 12 : x + 14;
+  let top = beside ? y - h / 2 : y - h - 12;
+  if (left + w > window.innerWidth - 8) left = beside ? x - w - 12 : window.innerWidth - w - 8;
+  if (left < 8) left = 8;
+  if (top + h > window.innerHeight - 8) top = window.innerHeight - h - 8;
+  if (top < 8) top = beside ? 8 : y + 16;
+  pop.style.left = left + 'px';
+  pop.style.top = top + 'px';
+}
+function replacePopHTML(name) {
+  return '<b>Replace</b><br>' + (name ? name + ' returns to your hand and is not destroyed.' : 'The champion or ally returns to your hand and is not destroyed.') +
+    ' Equipment and earlier stages go to the void. Once per turn.';
+}
+function syncReplacePop() {
+  if (cardDrag && cardDrag.moved) return;
+  if (!G || G.screen !== 'combat' || !G.ui || G.ui.sel === null || !isMyTurn()) { hideReplacePop(); return; }
+  const inst = G.g.sides[0].hand[G.ui.sel];
+  if (!inst || CARDS[inst.id].type !== 'champion' || G.g.sides[0].field.indexOf(null) >= 0 || !canReplace(G.g, 0, G.ui.sel)) {
+    hideReplacePop();
+    return;
+  }
+  const card = $app.querySelector('.hand .card.selected') || $app.querySelector('.hand .card');
+  const r = card ? card.getBoundingClientRect() : { left: window.innerWidth / 2, top: window.innerHeight - 180, width: 0 };
+  showReplacePop('<b>Field is full</b><br>Click or drag this card onto a champion or ally to replace it. The old card returns to your hand.', r.left + r.width / 2, r.top);
+}
+
 function syncAttackCursor() {
   const on = !!(G && G.screen === 'combat' && G.ui && G.ui.atk !== null);
   document.body.classList.toggle('atk-mode', on);
 }
 
+function ensureReplaceLesson() {
+  if (!coachOn() || coachStep().wait !== 'replace' || !G.g) return;
+  const id = coachFocusId('ally');
+  if (!id || coachHandIndex(id) >= 0 || coachFieldHas(id)) return;
+  const side = G.g.sides[0];
+  let at = side.deck.findIndex(c => c.id === id);
+  if (at >= 0) { side.hand.push(side.deck.splice(at, 1)[0]); return; }
+  at = side.void.findIndex(c => c.id === id);
+  if (at >= 0) side.hand.push(side.void.splice(at, 1)[0]);
+}
+
 function render() {
   hideChipPop();
   syncAttackCursor();
+  ensureReplaceLesson();
   if (G && G.screen === 'combat') coachCatchUp();
   if (!G) {
     let html = GLOSSARY ? screenGlossary() : PICKING ? screenPick() : screenTitle();
@@ -1633,10 +1714,11 @@ function render() {
   fitCardNames($app);
   $side.style.display = G.screen === 'combat' ? 'flex' : 'none';
   if (G.screen === 'combat') renderSide();
+  placeSide();
   placeBattleInspect();
   placeCoach();
   placeInventory();
-  requestAnimationFrame(function () { placeBattleInspect(); placeCoach(); placeInventory(); });
+  requestAnimationFrame(function () { placeSide(); placeBattleInspect(); placeCoach(); placeInventory(); syncReplacePop(); });
   const mw = $app.querySelector('.mapwrap');
   if (mw) mw.scrollLeft = 0;   // each act is its own left-to-right map
   flushFx();
@@ -1648,6 +1730,32 @@ function renderSide() {
   const logEl = document.getElementById('log');
   logEl.innerHTML = lines;
   logEl.scrollTop = logEl.scrollHeight;
+}
+
+function placeSide() {
+  if (!G || G.screen !== 'combat' || !$side) return;
+  const me = document.querySelector('.cmdr.me');
+  const hand = document.querySelector('.handwrap');
+  if (!me) return;
+  const mr = me.getBoundingClientRect();
+  const handTop = hand ? hand.getBoundingClientRect().top : window.innerHeight;
+  const logW = 168;
+  const logH = Math.max(150, Math.round(mr.height));
+  const labelH = 24;
+  const gap = 10;
+  const shift = 16;
+  const left = Math.round(mr.left - gap - logW);
+  let top = Math.round(mr.top + shift);
+  const height = labelH + logH;
+  if (top + height > handTop - 8) top = Math.max(46, Math.round(handTop - 8 - height));
+  $side.style.display = 'flex';
+  $side.classList.toggle('coachglow', !!(coachOn() && coachStep() && coachStep().spot === 'log'));
+  $side.style.left = Math.max(8, left) + 'px';
+  $side.style.top = top + 'px';
+  $side.style.width = logW + 'px';
+  $side.style.height = height + 'px';
+  const logbox = document.getElementById('logbox');
+  if (logbox) logbox.style.height = logH + 'px';
 }
 
 // FX that just toggle a CSS class on the target element for a while (ms)
@@ -1818,30 +1926,37 @@ function screenCombat() {
       const d = CARDS[me.hand[sel].id];
       const t = targetsFor(g, 0, d);
       const evo = evolveTargets(g, 0, sel);
-      hint = t ? (d.type === 'equipment' ? 'Drag it onto one of your champions or allies, or click a highlighted target (click the card again to cancel)' : 'Drag it onto a highlighted target, or click that target (click the card again to cancel)')
-               : evo.length ? `Click a glowing champion to EVOLVE it for a cost of ${d.evolveCost} (draws 1), or click the card again to play it for a cost of ${d.cost}`
-               : d.type === 'champion' ? 'Drag it onto any empty zone, click an empty zone, or click the card again to summon it'
-               : 'Drag it onto the field, or click the card again to play it';
-    } else if (ui.atk !== null) hint = 'Choose a target: the enemy commander or a suspended enemy champion or ally';
+      hint = coachOn() && coachStep().wait === 'cancel' ? 'Right-click to cancel. The card stays in your hand.'
+               : t ? (d.type === 'equipment' ? 'Drag it onto one of your champions or allies, or click a highlighted target. Right-click to cancel.' : 'Drag it onto a highlighted target, or click that target. Right-click to cancel.')
+               : evo.length ? `Click a glowing champion to EVOLVE it for a cost of ${d.evolveCost} (draws 1), or click the card again to play it for a cost of ${d.cost}. Right-click to cancel.`
+               : d.type === 'champion' && coachOn() && coachStep().wait === 'replace' ? 'Click or drag onto a champion or ally to replace it. The old card returns to your hand. Right-click to cancel.'
+               : d.type === 'champion' && g.sides[0].field.indexOf(null) < 0 ? 'Field is full. Click or drag onto a champion or ally to replace it. The old card returns to your hand. Right-click to cancel.'
+               : d.type === 'champion' ? 'Drag it onto any empty zone, click an empty zone, or click the card again to summon it. You can also replace one champion or ally this turn. Right-click to cancel.'
+               : 'Drag it onto the field, or click the card again to play it. Right-click to cancel.';
+    } else if (ui.atk !== null) hint = 'Choose a target: the enemy commander or a suspended enemy champion or ally. Right-click to cancel.';
   } else if (g.turn === 1 && !g.over) hint = `${g.sides[1].name} is acting...`;
   const eHand = g.sides[1].hand.map(inst => {
     const arriving = ui.holdUids && ui.holdUids[inst.uid] ? ' arriving' : '';
     return `<div class="back${arriving}" data-uid="${inst.uid}"></div>`;
   }).join('');
   return `<div class="board">
-    ${G.tutorial ? '' : '<button class="invbtn" data-act="inventory">🎒 Inventory</button>'}
     <div class="row foe">
       <div class="handbacks">${eHand}</div>
-      ${commanderHTML(1)}
+      <div class="cmdrcol">
+        ${commanderHTML(1)}
+        <button type="button" class="foespeed${FOE_FAST ? ' on' : ''}${coachOn() && coachStep().wait === 'foespeed' ? ' coachglow' : ''}" data-act="foespeed" aria-pressed="${FOE_FAST ? 'true' : 'false'}">${FOE_FAST ? '2x On' : '2x Speed'}</button>
+      </div>
       ${fieldHTML(1)}
     </div>
-    ${gaugeHTML()}
+    ${gaugeHTML(hint)}
     <div class="row mine">
-      ${commanderHTML(0)}
+      <div class="cmdrcol">
+        ${commanderHTML(0)}
+        ${G.tutorial ? '' : '<button type="button" class="invbtn" data-act="inventory">Inventory</button>'}
+      </div>
       ${fieldHTML(0)}
     </div>
     <div class="handwrap">
-      ${hint ? `<div class="hint">${hint}</div>` : ''}
       <div class="hand">${hand}</div>
     </div>
   </div>`;
@@ -2094,17 +2209,7 @@ function evoTag(d) {
   return d.evolveFrom ? `<div class="c-evo">Evolve from ${CARDS[d.evolveFrom].name} for a cost of ${d.evolveCost}</div>` : '';
 }
 
-function showPV(id, equips, pw) {
-  const d = CARDS[id];
-  const eq = (equips || []).filter(Boolean).map(e => CARDS[e]);
-  const kwText = (d.keywords || []).concat(...eq.map(e => e.keywords || []));
-  document.getElementById('preview').innerHTML = `
-    ${bigCardHTML(id, { power: pw || d.power })}
-    ${eq.length ? `<div class="pveq">Attached: ${eq.map(e => e.icon + ' ' + e.name + (e.text ? ' (' + e.text + ')' : '')).join('<br>')}</div>` : ''}
-    <div class="pvkw">${[...new Set(kwText)].map(k => `<div>${KW_HELP[k]}</div>`).join('')}</div>
-    <div class="pvhint">${d.type === 'champion' ? 'Click it on the field to inspect the full stack.' : 'Right-click any card to inspect it.'}</div>`;
-  fitCardNames(document.getElementById('preview'));
-}
+function showPV() {}
 
 // Keep the battle inspect box beside that side's deck and void, on any screen size.
 function placeInventory() {
@@ -2156,9 +2261,7 @@ function placeCoach() {
   const cells = document.querySelector('.gcells') || document.querySelector('.gauge');
   if (!coach || !cells) return;
   const cr = cells.getBoundingClientRect();
-  const side = document.getElementById('side');
-  const sideBox = side && side.offsetParent !== null ? side.getBoundingClientRect() : null;
-  const rightEdge = sideBox && sideBox.width ? sideBox.left : window.innerWidth;
+  const rightEdge = window.innerWidth;
   const w = coach.offsetWidth, h = coach.offsetHeight, gap = 16;
   let left = cr.left - gap - w;
   if (left < 12) {
@@ -2169,6 +2272,10 @@ function placeCoach() {
   const hand = document.querySelector('.handwrap');
   const floor = hand ? hand.getBoundingClientRect().top - 10 : window.innerHeight - 10;
   if (top + h > floor) top = floor - h;
+  if ($side && $side.style.display !== 'none') {
+    const sr = $side.getBoundingClientRect();
+    if (sr.width && left < sr.right && left + w > sr.left && top + h > sr.top - 8) top = sr.top - 8 - h;
+  }
   if (top < 46) top = 46;
   coach.style.left = Math.round(left) + 'px';
   coach.style.top = top + 'px';
@@ -2246,10 +2353,6 @@ document.addEventListener('mouseover', ev => {
   if (inv) { showInvPreview(inv.dataset.invpv); return; }
   const chip = ev.target.closest('.chip[data-pv]');
   if (chip) { showChipPop(chip); return; }
-  const el = ev.target.closest('[data-pv]');
-  if (!el) return;
-  const parts = el.dataset.pv.split('|');
-  showPV(parts[0], parts[1] ? parts[1].split(',') : [], parts[2]);
 });
 document.addEventListener('mouseout', ev => {
   const inv = ev.target.closest && ev.target.closest('[data-invpv]');
@@ -2270,6 +2373,7 @@ let suppressClick = false;
 function canDragHand(hi) {
   if (!G || G.screen !== 'combat' || !isMyTurn() || G.ui.busy || G.modal || G.inspect) return false;
   if (!coachAllowsHand(hi)) return false;
+  if (coachOn() && coachStep().wait === 'cancel') return false;
   const inst = G.g.sides[0].hand[hi];
   if (!inst) return false;
   return canPlay(G.g, 0, hi).ok || evolveTargets(G.g, 0, hi).length > 0;
@@ -2291,7 +2395,7 @@ function markDropZones(hi) {
       const cell = $app.querySelector('.row.mine .cell[data-s="0"][data-i="' + i + '"]');
       if (!cell) continue;
       const empty = !G.g.sides[0].field[i];
-      if ((empty && can) || evo.indexOf(i) >= 0) cell.classList.add('dropok');
+      if ((empty && can) || evo.indexOf(i) >= 0 || (!empty && canReplace(G.g, 0, hi) && evo.indexOf(i) < 0)) cell.classList.add('dropok');
     }
     return;
   }
@@ -2331,6 +2435,7 @@ function moveDragCard(x, y) {
   const board = $app.querySelector('.board');
   if (board) board.classList.remove('spellover');
   cardDrag.over = null;
+  hideReplacePop();
   const d = CARDS[G.g.sides[0].hand[cardDrag.hi].id];
   if (d.type === 'spell' && !targetsFor(G.g, 0, d)) {
     if (spellDropAt(x, y) && board) {
@@ -2345,6 +2450,11 @@ function moveDragCard(x, y) {
   if (cell && cell.classList.contains('dropok')) {
     cell.classList.add('dropover');
     cardDrag.over = hit;
+    const occupant = hit.s === 0 ? G.g.sides[0].field[hit.i] : null;
+    if (d.type === 'champion' && occupant && canReplace(G.g, 0, cardDrag.hi) && evolveTargets(G.g, 0, cardDrag.hi).indexOf(hit.i) < 0) {
+      const box = cell.getBoundingClientRect();
+      showReplacePop(replacePopHTML(CARDS[occupant.card.id].name), box.right + 88, box.top + box.height / 2, true);
+    }
   }
 }
 
@@ -2372,6 +2482,7 @@ function finishCardDrag(x, y) {
   if (!drag) return;
   if (drag.card) drag.card.classList.remove('dragging');
   if (drag.ghost && drag.ghost.parentNode) drag.ghost.remove();
+  hideReplacePop();
   if (!drag.moved) return;
   suppressClick = true;
   setTimeout(function () { suppressClick = false; }, 80);
@@ -2383,7 +2494,9 @@ function finishCardDrag(x, y) {
     if (!hit || hit.s !== 0) return;
     if (evolveTargets(G.g, 0, drag.hi).indexOf(hit.i) >= 0) { doEvolve(drag.hi, hit.i); return; }
     if (coachOn() && coachStep().wait === 'evolve') return;
+    if (coachOn() && coachStep().wait === 'replace' && !G.g.sides[0].field[hit.i]) return;
     if (!G.g.sides[0].field[hit.i] && canPlay(G.g, 0, drag.hi).ok) doPlay(drag.hi, { s: 0, i: hit.i });
+    else if (G.g.sides[0].field[hit.i] && canReplace(G.g, 0, drag.hi)) doPlay(drag.hi, { s: 0, i: hit.i });
     return;
   }
   const targets = targetsFor(G.g, 0, d);
@@ -2441,6 +2554,9 @@ $app.addEventListener('click', ev => {
     case 'hand': clickHand(+el.dataset.i); break;
     case 'slot': clickSlot(+el.dataset.s, +el.dataset.i); break;
     case 'cmdr': clickCommander(+el.dataset.s); break;
+    case 'foespeed':
+      if (coachOn() && coachStep().wait === 'foespeed') { FOE_FAST = true; coachAdvance('foespeed'); render(); break; }
+      FOE_FAST = !FOE_FAST; render(); break;
     case 'pass': passTurn(); break;
     case 'void': G.modal = 'void' + el.dataset.s; render(); break;
     case 'viewdeck': G.modal = 'deck'; render(); break;
@@ -2504,8 +2620,17 @@ $app.addEventListener('click', ev => {
   }
 });
 
-// Right-click any card to inspect it (works for hand cards too, where left-click selects/plays).
+// Right-click cancels a selected card or a declared attack. Otherwise it inspects the card.
 $app.addEventListener('contextmenu', ev => {
+  if (G && G.screen === 'combat' && G.ui && !G.inspect && !G.modal && (G.ui.sel !== null || G.ui.atk !== null)) {
+    ev.preventDefault();
+    const hadSel = G.ui.sel !== null;
+    clearSel();
+    hideReplacePop();
+    if (hadSel && coachOn() && coachStep().wait === 'cancel') coachAdvance('cancel');
+    render();
+    return;
+  }
   const el = ev.target.closest('[data-pv]');
   if (!el) return;
   ev.preventDefault();
@@ -2543,6 +2668,6 @@ document.addEventListener('keydown', ev => {
   if (n >= 1 && n <= 9 && G.g.sides[0].hand[n - 1] && !G.modal) clickHand(n - 1);
 });
 
-window.addEventListener('resize', function () { placeBattleInspect(); placeCoach(); placeInventory(); });
+window.addEventListener('resize', function () { placeSide(); placeBattleInspect(); placeCoach(); placeInventory(); });
 
 render();
