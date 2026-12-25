@@ -1739,8 +1739,8 @@ function placeSide() {
   if (!me) return;
   const mr = me.getBoundingClientRect();
   const handTop = hand ? hand.getBoundingClientRect().top : window.innerHeight;
-  const logW = 168;
-  const logH = Math.max(150, Math.round(mr.height));
+  const logW = Math.max(132, Math.round(mr.width * 1.12));
+  const logH = Math.max(120, Math.round(mr.height));
   const labelH = 24;
   const gap = 10;
   const shift = 16;
