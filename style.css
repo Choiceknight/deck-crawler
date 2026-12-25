@@ -11,8 +11,8 @@
   --champion: #c2793f;
   --spell: #2f7bbf;
   --equipment: #3fa07a;
-  /* Field scale follows the screen. Height and width caps keep the board, hand, and turn log on screen. */
-  --fh: clamp(64px, min(13.4vh, calc((100vw - 520px) / 3.2), calc((100vh - 112px) / 7.05)), 280px);
+  /* Field scale follows the screen. The full hand card stays inside the window. */
+  --fh: clamp(56px, min(11.6vh, calc((100vw - 520px) / 3.2), calc((100vh - 156px) / 8.15)), 240px);
   --fw: calc(var(--fh) * 0.714);
   --hh: calc(var(--fh) * 1.78);
   --hw: calc(var(--hh) * 0.72);
@@ -192,6 +192,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 /* ---------- Battle board ---------- */
 .board { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: space-between; padding: 6px 10px 0; position: relative; }
 .board > .row { display: flex; align-items: center; justify-content: center; gap: calc(var(--fh) * .16); flex-wrap: nowrap; position: relative; }
+.board > .row.mine { margin-bottom: calc(var(--fh) * .34); }
 
 .cmdr {
   width: var(--cmdr); padding: calc(var(--fh) * .06); border-radius: 12px; background: rgba(0,0,0,.35);
@@ -450,18 +451,19 @@ body.atk-mode .noatk, body.atk-mode .noatk * {
 .ptr.here { animation: bob 1.2s ease-in-out infinite; }
 @keyframes bob { 50% { transform: translateY(2px); } }
 
-/* Hand: resting cards sit low so only the top shows. Hover or select raises the full card. */
-.handwrap { position: relative; height: calc(var(--hh) * .62 + 8px); flex-shrink: 0; display: flex; align-items: flex-end; justify-content: center; overflow: visible; }
-.hand { display: flex; justify-content: center; align-items: flex-end; }
+/* Hand: the whole card stays on screen. Hover or select lifts it slightly. */
+.handwrap { position: relative; height: calc(var(--hh) + 10px); flex-shrink: 0; display: flex; align-items: flex-end; justify-content: center; overflow: visible; padding-bottom: 6px; pointer-events: none; }
+.hand { display: flex; justify-content: center; align-items: flex-end; pointer-events: none; }
+.hand .hc { pointer-events: auto; }
 
 .hc { margin: 0 -6px; transition: transform .15s, margin .15s, filter .15s; cursor: pointer; }
-.hand .hc { transform: translateY(38%); }
-.hand .hc:hover { transform: translateY(calc(var(--hh) * -.07)) scale(1.1); z-index: 10; margin: 0 8px; }
-.hand .hc.selected { transform: translateY(calc(var(--hh) * -.11)) scale(1.1); z-index: 10; box-shadow: 0 0 22px var(--gold); margin: 0 8px; }
+.hand .hc:hover { transform: translateY(-10px) scale(1.04); z-index: 10; margin: 0 8px; }
+.hand .hc.selected { transform: translateY(-14px) scale(1.04); z-index: 10; box-shadow: 0 0 22px var(--gold); margin: 0 8px; }
 .hand .hc.dim { filter: grayscale(.6) brightness(.7); }
 .hand .hc.dragging { opacity: .35; }
 body.carddrag { cursor: grabbing; }
-body.carddrag .hand .hc:hover { transform: translateY(38%); margin: 0 -6px; }
+body.carddrag .hand .hc { pointer-events: none; }
+body.carddrag .hand .hc:hover { transform: none; margin: 0 -6px; }
 .card.dragcard {
   position: fixed; z-index: 90; pointer-events: none; margin: 0;
   transform: translate(-50%, -58%) rotate(-4deg);
@@ -799,7 +801,7 @@ body.carddrag .hand .hc:hover { transform: translateY(38%); margin: 0 -6px; }
   animation: coachpulse 1s ease-in-out infinite;
 }
 .hand .hc.coachlock { filter: grayscale(.75) brightness(.5); }
-.hand .hc.coachlock:hover { transform: translateY(38%); margin: 0 -6px; }
+.hand .hc.coachlock:hover { transform: none; margin: 0 -6px; }
 .slot.coachglow, .zone.coachglow, .cmdr.coachglow, .gauge.coachglow, .passbtn.coachglow, .stack.coachglow .fc {
   outline: 3px solid #ffe08a; outline-offset: 2px;
   box-shadow: 0 0 18px rgba(242,193,78,.9);

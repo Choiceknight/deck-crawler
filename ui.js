@@ -2413,18 +2413,26 @@ function markDropZones(hi) {
   }
 }
 
+function pointInRect(x, y, r) {
+  return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+}
+
 function dropCellAt(x, y) {
-  const el = document.elementFromPoint(x, y);
-  const cell = el && el.closest ? el.closest('.cell[data-s][data-i]') : null;
-  if (!cell) return null;
-  return { s: +cell.dataset.s, i: +cell.dataset.i };
+  // Use the slot box, not the element under the cursor. The hand can sit in front of the bottom row.
+  const cells = document.querySelectorAll('.board .cell[data-s][data-i]');
+  for (const cell of cells) {
+    if (pointInRect(x, y, cell.getBoundingClientRect())) return { s: +cell.dataset.s, i: +cell.dataset.i };
+  }
+  return null;
 }
 
 function spellDropAt(x, y) {
-  const el = document.elementFromPoint(x, y);
-  if (!el || !el.closest) return false;
-  if (el.closest('.handwrap') || el.closest('.hand')) return false;
-  return !!el.closest('.board');
+  const cards = document.querySelectorAll('.hand .hc');
+  for (const card of cards) {
+    if (pointInRect(x, y, card.getBoundingClientRect())) return false;
+  }
+  const board = document.querySelector('.board');
+  return !!(board && pointInRect(x, y, board.getBoundingClientRect()));
 }
 
 function moveDragCard(x, y) {
