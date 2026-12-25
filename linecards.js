@@ -22,12 +22,12 @@ function lineRewardPool(lineKey) {
 lineRewardCard('pal_acolyte', 'paladin', 'champion', { name: 'Shrine Acolyte', cost: 1, power: 2, icon: '🕯️', keywords: ['guard'],
   text: 'On play: heal your commander 2.', onPlay: function (g, s) { heal(g, s, 2); } });
 lineRewardCard('pal_oath', 'paladin', 'champion', { name: 'Oathbound Guard', cost: 2, power: 3, icon: '🛡️', keywords: ['guard'],
-  text: 'On play: heal your commander 1.', onPlay: function (g, s) { heal(g, s, 1); } });
-lineRewardCard('pal_sanctum', 'paladin', 'champion', { name: 'Sanctum Keeper', cost: 3, power: 3, icon: '⛪', keywords: ['guard'],
+  text: 'On play: heal your commander 2.', onPlay: function (g, s) { heal(g, s, 2); } });
+lineRewardCard('pal_sanctum', 'paladin', 'champion', { name: 'Sanctum Keeper', cost: 3, power: 4, icon: '⛪', keywords: ['guard'],
   text: 'When destroyed: heal your commander 5.', onDestroy: function (g, s) { heal(g, s, 5); } });
-lineRewardCard('pal_dawnward', 'paladin', 'champion', { name: 'Dawn Warden', cost: 4, power: 5, icon: '🌅', keywords: ['guard'],
+lineRewardCard('pal_dawnward', 'paladin', 'champion', { name: 'Dawn Warden', cost: 4, power: 6, icon: '🌅', keywords: ['guard'],
   text: 'On attack: heal your commander 2.', onAttack: function (g, s) { heal(g, s, 2); } });
-lineRewardCard('pal_vicar', 'paladin', 'champion', { name: 'High Vicar', cost: 5, power: 6, icon: '📿',
+lineRewardCard('pal_vicar', 'paladin', 'champion', { name: 'High Vicar', cost: 5, power: 6, icon: '📿', keywords: ['guard'],
   text: 'On play: heal your commander 4. Draw 1 card.', onPlay: function (g, s) { heal(g, s, 4); draw(g, s, 1); } });
 lineRewardCard('pal_crusader', 'paladin', 'champion', { name: 'Radiant Crusader', cost: 6, power: 8, icon: '⚔️', keywords: ['guard'],
   text: 'On play: heal your commander 5.', onPlay: function (g, s) { heal(g, s, 5); } });
@@ -35,7 +35,7 @@ lineRewardCard('pal_exarch', 'paladin', 'champion', { name: 'Solar Exarch', cost
   text: 'On play: your commander is immune to damage until your next turn.',
   onPlay: function (g, s) { setWard(g, s); } });
 lineRewardCard('pal_seraph', 'paladin', 'champion', { name: 'Auric Seraph', cost: 10, power: 14, icon: '👼', keywords: ['guard'],
-  text: 'On play: heal your commander 10. Your commander is immune to damage until your next turn.',
+  text: 'On play: heal your commander 10 and become immune until your next turn.',
   onPlay: function (g, s) { heal(g, s, 10); setWard(g, s); } });
 lineRewardCard('pal_mending', 'paladin', 'spell', { name: 'Mending Light', cost: 2, icon: '✨',
   text: 'Heal your commander 7.', play: function (g, s) { heal(g, s, 7); } });

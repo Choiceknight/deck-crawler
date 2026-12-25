@@ -1586,37 +1586,31 @@ function fitCardNames(root) {
   const evos = root.querySelectorAll('.c-evo');
   evos.forEach(el => { el.style.fontSize = ''; });
   const texts = root.querySelectorAll('.card:not(.sz-field) .c-rules');
-  texts.forEach(el => {
+  const fitRules = el => {
     el.style.fontSize = '';
     let size = parseFloat(getComputedStyle(el).fontSize);
-    const min = Math.max(11, size * 0.7);
-    while (el.scrollHeight > el.clientHeight + 1 && size > min) {
-      size -= 0.3;
+    const min = Math.min(size, Math.max(4.5, size * 0.55));
+    while ((el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1) && size > min) {
+      size -= 0.25;
       el.style.fontSize = size + 'px';
     }
-  });
-  unifyFont(texts);
+  };
+  texts.forEach(fitRules);
   // Evolution banners can wrap onto a third line and squeeze the rules box. Shrink the banner when that happens.
   root.querySelectorAll('.card.has-evo').forEach(card => {
     const text = card.querySelector('.c-rules');
     const evo = card.querySelector('.c-evo');
     if (!text || !evo || !text.innerText.trim()) return;
-    let size = parseFloat(getComputedStyle(evo).fontSize);
-    const min = Math.max(10, size * 0.74);
-    while (text.scrollHeight > text.clientHeight + 1 && size > min) {
+    const start = parseFloat(getComputedStyle(evo).fontSize);
+    let size = start;
+    const min = Math.min(start, Math.max(6, start * 0.7));
+    const bannerTall = () => evo.getBoundingClientRect().height > start * 3.4;
+    while ((text.scrollHeight > text.clientHeight + 1 || bannerTall()) && size > min) {
       size -= 0.3;
       evo.style.fontSize = size + 'px';
     }
   });
-  texts.forEach(el => {
-    let size = parseFloat(el.style.fontSize || getComputedStyle(el).fontSize);
-    const min = Math.max(11, size * 0.7);
-    while (el.scrollHeight > el.clientHeight + 1 && size > min) {
-      size -= 0.3;
-      el.style.fontSize = size + 'px';
-    }
-  });
-  unifyFont(texts);
+  texts.forEach(fitRules);
   const blurbs = root.querySelectorAll('.shoptrinket span');
   let blurbMin = 0;
   blurbs.forEach(el => {

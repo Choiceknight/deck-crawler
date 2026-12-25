@@ -82,7 +82,7 @@ function drawHint(n, bonus) {
   return function (g, s) { return { score: (g.sides[s].hand.length <= 4 ? 2.5 : 0.5) + (bonus || 0) }; };
 }
 
-AI.hint.pal_bless = healDrawHint(3, 1);
+AI.hint.pal_bless = healDrawHint(5, 1);
 AI.hint.b2_bloom = healDrawHint(6, 1);
 AI.hint.pal_ward = wardHint(1);
 AI.hint.shi_vanish = wardHint(0);
