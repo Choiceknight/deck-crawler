@@ -1356,7 +1356,7 @@ function cardHTML(id, o) {
   const textHTML = `<div class="c-text"><div class="c-rules">${rules}</div>${o.size !== 'field' ? powHTML : ''}</div>`;
   const footHTML = o.size === 'field' ? `${textHTML}${powHTML}` : textHTML;
   return `<div class="card ${d.type} ${d.rarity} sz-${o.size || 'pv'} ${d.evolveFrom ? 'has-evo' : ''} ${o.cls || ''}" ${o.attrs || ''}>
-    <div class="c-top"><div class="c-cost">${d.cost}</div><div class="c-head"><div class="c-name">${d.name}</div></div></div>
+    <div class="c-top"><div class="c-cost">${d.cost}</div><div class="c-head"><div class="c-name"><span>${d.name}</span></div></div></div>
     <div class="c-art">${cardArtSVG(id)}</div>
     <div class="c-type"><span class="c-tl">${typeLabel(d)}</span><span class="c-kw">${rar}${kwBadges(d, o.champ)}</span></div>
     ${evoTag(d)}
@@ -1367,7 +1367,7 @@ function cardHTML(id, o) {
 
 function handCardHTML(inst, i, cls) {
   const arriving = G.ui && G.ui.holdUids && G.ui.holdUids[inst.uid] ? ' arriving' : '';
-  return cardHTML(inst.id, { size: 'hand', cls: 'hc ' + (cls || '') + arriving, attrs: `data-act="hand" data-i="${i}" data-uid="${inst.uid}" data-pv="${inst.id}"` });
+  return cardHTML(inst.id, { size: 'hand', cls: 'hc inhand ' + (cls || '') + arriving, attrs: `data-act="hand" data-i="${i}" data-uid="${inst.uid}" data-pv="${inst.id}"` });
 }
 
 function plainCardHTML(idOrInst, attrs) {
@@ -1522,6 +1522,8 @@ function cardSizeKey(el) {
   return hit ? hit[0] : 'other';
 }
 function unifyFont(els) {
+  // One long name or ability shouldn't shrink the rest of a battle hand or field.
+  els = Array.from(els).filter(el => !el.closest('.sz-field'));
   const groups = {};
   els.forEach(el => {
     const key = cardSizeKey(el);
@@ -1533,26 +1535,61 @@ function unifyFont(els) {
     if (size) el.style.fontSize = size + 'px';
   });
 }
-// Shrink each name and rules box until the words fit, then use one shared size for matching cards.
+function nameClipped(el) {
+  const head = el.parentElement;
+  if (!head) return false;
+  const nameBox = el.getBoundingClientRect();
+  const headBox = head.getBoundingClientRect();
+  return el.scrollWidth > el.clientWidth + 1
+    || el.scrollHeight > el.clientHeight + 1
+    || el.scrollHeight > head.clientHeight + 1
+    || nameBox.bottom > headBox.bottom + 1
+    || nameBox.right > headBox.right + 1;
+}
+function fieldNameLabel(el) {
+  return el.querySelector('span') || el;
+}
+function fieldNameFits(el) {
+  const head = el.parentElement;
+  const label = fieldNameLabel(el);
+  if (!head) return true;
+  return label.scrollWidth <= el.clientWidth + 1 && label.scrollWidth <= head.clientWidth + 1 && label.offsetHeight <= head.clientHeight + 1;
+}
+// Field names stay on one line. The font shrinks to the box, then scales only if the box is still too narrow.
 function fitCardNames(root) {
   root = root || document;
   const names = root.querySelectorAll('.c-name');
   names.forEach(el => {
+    const label = fieldNameLabel(el);
     el.style.fontSize = '';
+    el.style.transform = '';
+    label.style.transform = '';
     let size = parseFloat(getComputedStyle(el).fontSize);
     const field = !!el.closest('.sz-field');
-    const min = field ? 5.2 : Math.max(7, size * 0.52);
-    while (el.scrollWidth > el.clientWidth + 0.5 && size > min) {
-      size -= 0.4;
+    if (field) {
+      const min = Math.max(5.5, size * 0.5);
+      while (!fieldNameFits(el) && size > min) {
+        size -= 0.1;
+        el.style.fontSize = size + 'px';
+      }
+      if (!fieldNameFits(el) && label.scrollWidth > 0) {
+        label.style.transform = 'scaleX(' + (el.clientWidth / label.scrollWidth) + ')';
+      }
+      return;
+    }
+    const min = 6.5;
+    while (nameClipped(el) && size > min) {
+      size -= 0.25;
       el.style.fontSize = size + 'px';
     }
   });
-  unifyFont(names);
-  const texts = root.querySelectorAll('.c-rules');
+  const evos = root.querySelectorAll('.c-evo');
+  evos.forEach(el => { el.style.fontSize = ''; });
+  const texts = root.querySelectorAll('.card:not(.sz-field) .c-rules');
   texts.forEach(el => {
     el.style.fontSize = '';
     let size = parseFloat(getComputedStyle(el).fontSize);
-    const min = Math.max(6, size * 0.62);
+    const min = Math.max(11, size * 0.7);
     while (el.scrollHeight > el.clientHeight + 1 && size > min) {
       size -= 0.3;
       el.style.fontSize = size + 'px';
@@ -1560,14 +1597,12 @@ function fitCardNames(root) {
   });
   unifyFont(texts);
   // Evolution banners can wrap onto a third line and squeeze the rules box. Shrink the banner when that happens.
-  const evos = root.querySelectorAll('.c-evo');
-  evos.forEach(el => { el.style.fontSize = ''; });
   root.querySelectorAll('.card.has-evo').forEach(card => {
     const text = card.querySelector('.c-rules');
     const evo = card.querySelector('.c-evo');
     if (!text || !evo || !text.innerText.trim()) return;
     let size = parseFloat(getComputedStyle(evo).fontSize);
-    const min = Math.max(5.5, size * 0.68);
+    const min = Math.max(10, size * 0.74);
     while (text.scrollHeight > text.clientHeight + 1 && size > min) {
       size -= 0.3;
       evo.style.fontSize = size + 'px';
@@ -1575,7 +1610,7 @@ function fitCardNames(root) {
   });
   texts.forEach(el => {
     let size = parseFloat(el.style.fontSize || getComputedStyle(el).fontSize);
-    const min = Math.max(6, size * 0.62);
+    const min = Math.max(11, size * 0.7);
     while (el.scrollHeight > el.clientHeight + 1 && size > min) {
       size -= 0.3;
       el.style.fontSize = size + 'px';
@@ -1957,7 +1992,7 @@ function screenCombat() {
       ${fieldHTML(0)}
     </div>
     <div class="handwrap">
-      <div class="hand">${hand}</div>
+      <div class="hand" style="--count:${me.hand.length}">${hand}</div>
     </div>
   </div>`;
 }
@@ -2676,6 +2711,14 @@ document.addEventListener('keydown', ev => {
   if (n >= 1 && n <= 9 && G.g.sides[0].hand[n - 1] && !G.modal) clickHand(n - 1);
 });
 
-window.addEventListener('resize', function () { placeSide(); placeBattleInspect(); placeCoach(); placeInventory(); });
+let resizeFrame;
+window.addEventListener('resize', function () {
+  cancelAnimationFrame(resizeFrame);
+  resizeFrame = requestAnimationFrame(function () {
+    const board = $app.querySelector('.board');
+    if (board) fitCardNames(board);
+    placeSide(); placeBattleInspect(); placeCoach(); placeInventory();
+  });
+});
 
 render();
