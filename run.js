@@ -3,18 +3,19 @@
 /* =========================================================
    Run structure + card pools. No DOM: shared by ui.js and sim.js.
 
-   The map is 4 acts. Every act is 5 floors:
+   The map is 4 acts. Acts 2 to 4 are 5 floors:
        floor 1  fights (elites from act 3 on)
        floor 2  fights / elites (from act 2)
        floor 3  another fight tier
        floor 4  one campfire before the boss, plus fights
        floor 5  the act's BOSS (single node)
+   Act 1 is longer: two extra floors add more fights, plus one extra shop, event, and campfire.
    Events and shops replace a fight on some paths. Acts 3 and 4 sometimes add a second campfire.
    So a run always contains 4 boss fights (BOSS_ORDER in cards.js), the last one being the final boss.
    ========================================================= */
 
-var RUN = { ACTS: 4, PER_ACT: 5 };
-RUN.FLOORS = RUN.ACTS * RUN.PER_ACT;
+var RUN = { ACTS: 4, PER_ACT: 5, ACT_LEN: [7, 5, 5, 5] };
+RUN.FLOORS = RUN.ACT_LEN.reduce(function (n, len) { return n + len; }, 0);
 RUN.DRAFT_SIZE = 5;      // campfire "Recruit": see 5 cards...
 RUN.DRAFT_PICKS = 2;     // ...and keep up to 2
 RUN.START_LIFE = 60;         // commander life at the start of a run
@@ -33,8 +34,30 @@ RUN.POTION_MAX = 3;
 RUN.TRINKET_MAX = 6;
 
 function rpick(a) { return a[Math.floor(Math.random() * a.length)]; }
-function actOf(f) { return Math.floor(f / RUN.PER_ACT); }
-function isBossFloor(f) { return f % RUN.PER_ACT === RUN.PER_ACT - 1; }
+function shuffle(a) {
+  for (var i = a.length - 1; i > 0; i--) {
+    var j = Math.floor(Math.random() * (i + 1)), t = a[i];
+    a[i] = a[j]; a[j] = t;
+  }
+  return a;
+}
+function actStart(act) {
+  var s = 0;
+  for (var i = 0; i < act; i++) s += RUN.ACT_LEN[i];
+  return s;
+}
+function actOf(f) {
+  var s = 0;
+  for (var act = 0; act < RUN.ACTS; act++) {
+    s += RUN.ACT_LEN[act];
+    if (f < s) return act;
+  }
+  return RUN.ACTS - 1;
+}
+function isBossFloor(f) {
+  var act = actOf(f);
+  return f === actStart(act) + RUN.ACT_LEN[act] - 1;
+}
 
 function genMap() {
   var floors = [];
@@ -67,7 +90,15 @@ function genMap() {
       rows[extra[0]][extra[1]].type = 'rest';
     }
     placeActStops(rows);
-    floors.push(rows[0], rows[1], rows[2], rows[3], [{ type: 'boss', boss: BOSS_ORDER[act] }]);
+    // Act 1 gets two extra floors before the pre-boss campfire: more fights, plus one extra shop, event, and campfire.
+    if (act === 0) {
+      rows.splice(3, 0,
+        shuffle([{ type: 'fight' }, { type: 'shop' }, { type: 'event' }]),
+        shuffle([{ type: 'fight' }, { type: 'rest' }])
+      );
+    }
+    for (i = 0; i < rows.length; i++) floors.push(rows[i]);
+    floors.push([{ type: 'boss', boss: BOSS_ORDER[act] }]);
   }
   return floors;
 }

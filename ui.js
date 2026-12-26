@@ -2107,9 +2107,9 @@ function screenGlossary() {
 const MAP_COL_W = 168;
 function screenMap() {
   const act = actOf(Math.min(G.floor, RUN.FLOORS - 1));
-  const f0 = act * RUN.PER_ACT, f1 = f0 + RUN.PER_ACT;
-  const W = RUN.PER_ACT * MAP_COL_W + 90, H = 420;
-  const ys = n => n === 1 ? [H / 2] : [90, H / 2, H - 90];
+  const f0 = actStart(act), f1 = f0 + RUN.ACT_LEN[act];
+  const W = RUN.ACT_LEN[act] * MAP_COL_W + 90, H = 420;
+  const ys = n => n === 1 ? [H / 2] : n === 2 ? [H / 2 - 80, H / 2 + 80] : [90, H / 2, H - 90];
   const pos = (f, i) => ({ x: 80 + (f - f0) * MAP_COL_W, y: ys(G.map[f].length)[i] });
   let lines = '', nodes = '';
   for (let f = f0; f < f1; f++) {
