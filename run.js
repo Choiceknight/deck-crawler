@@ -114,7 +114,7 @@ function genericPool(lineKey) {
   startDeckFor(lineKey).forEach(function (id) { have[id] = true; });
   return Object.keys(CARDS).filter(function (id) {
     var d = CARDS[id];
-    return !d.enemyOnly && !d.lineCard && !d.theme && !d.lineReward && !have[id];
+    return !d.enemyOnly && !d.lineCard && !d.theme && !d.lineReward && !d.curse && !have[id];
   });
 }
 
@@ -145,29 +145,44 @@ function rollOne(pool, weights, taken, type) {
   return rpick(cands);
 }
 
-// After a fight: 3 cards, keep 1.
+function fightPool(lineKey) {
+  return genericPool(lineKey).concat(lineRewardPool(lineKey));
+}
+
+function shuffleIds(a) {
+  for (var i = a.length - 1; i > 0; i--) {
+    var j = Math.floor(Math.random() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t;
+  }
+  return a;
+}
+
+// After a fight: 3 cards, keep 1. One offer is a card from the chosen champion's line.
 function rollReward(lineKey, elite) {
-  var pool = genericPool(lineKey), out = [];
+  var generic = genericPool(lineKey), line = lineRewardPool(lineKey), out = [];
+  var w = RARITY_WEIGHTS[elite ? 'elite' : 'fight'];
+  var lineId = rollOne(line, w, out);
+  if (lineId) out.push(lineId);
   while (out.length < 3) {
-    var id = rollOne(pool, RARITY_WEIGHTS[elite ? 'elite' : 'fight'], out);
+    var id = rollOne(generic, w, out) || rollOne(line, w, out);
     if (!id) break;
     out.push(id);
   }
-  return out;
+  return shuffleIds(out);
 }
 
 function bossPool(lineKey) {
   return genericPool(lineKey).concat(lineRewardPool(lineKey));
 }
 
-// Campfire "Recruit": generic obtainable cards.
+// Campfire "Recruit": mix of generic cards and the chosen champion's extra cards.
 // Boss reward: mix of the generic obtainable pool and the chosen champion's extra cards.
 // 5 cards, keep up to 2. Always includes at least one champion, one spell and one piece of equipment.
 function rollDraft(lineKey, kind) {
-  var pool = kind === 'boss' ? bossPool(lineKey) : genericPool(lineKey), w = RARITY_WEIGHTS[kind || 'camp'], out = [];
-  if (kind === 'boss') {
+  var pool = (kind === 'boss' || kind === 'camp') ? bossPool(lineKey) : genericPool(lineKey), w = RARITY_WEIGHTS[kind || 'camp'], out = [];
+  if (kind === 'boss' || kind === 'camp') {
     var linePool = lineRewardPool(lineKey);
-    while (out.length < 2) {
+    var need = kind === 'boss' ? 2 : 1;
+    while (out.length < need) {
       var lineId = rollOne(linePool, w, out);
       if (!lineId) break;
       out.push(lineId);
@@ -195,7 +210,7 @@ function rollDraft(lineKey, kind) {
 var TRINKETS = {
   lionheart: { name: 'Lionheart Pendant', icon: '❤️', kind: 'good', price: 52, text: '+8 maximum life.' },
   sunbrooch: { name: 'Sunlit Brooch', icon: '🌟', kind: 'good', price: 48, text: 'Heal 6 life after each battle.' },
-  memorybead: { name: 'Memory Bead', icon: '🔵', kind: 'good', price: 50, text: 'Start each battle with 1 memory.' },
+  memorybead: { name: 'Echo Bead', icon: '🔵', kind: 'good', price: 50, text: 'Start each battle with 1 Echo.' },
   aegis: { name: 'Aegis Token', icon: '🛡️', kind: 'good', price: 56, text: 'Your commander is immune during the enemy\'s second turn of each battle.' },
   travelers: { name: 'Traveler\'s Mug', icon: '🍺', kind: 'good', price: 42, text: 'Heal 4 life at the start of each battle.' },
   cracked: { name: 'Cracked Idol', icon: '🗿', kind: 'bad', price: 18, text: '-5 maximum life.' },
@@ -218,7 +233,7 @@ var TRINKETS = {
 var POTIONS = {
   minor: { name: 'Minor Healing Potion', icon: '🧪', price: 16, heal: 10, text: 'Restore 10 life.' },
   greater: { name: 'Greater Healing Potion', icon: '⚗️', price: 28, heal: 18, text: 'Restore 18 life.' },
-  focus: { name: 'Focus Draught', icon: '💧', price: 22, memory: 2, text: 'Gain 2 memory this battle.' },
+  focus: { name: 'Focus Draught', icon: '💧', price: 22, memory: 2, text: 'Gain 2 Echoes this battle.' },
 };
 
 var EVENTS = [
@@ -226,12 +241,14 @@ var EVENTS = [
     text: 'Moss has swallowed a forgotten shrine. Something rests on the shelf, waiting without hurry.',
     choices: [
       { id: 'take', label: 'Take what rests there', hint: 'The shelf feels warmer than the stone around it.', trinket: true },
+      { id: 'card', label: 'Study the carved lesson', hint: 'A champion technique is etched into the stone.', lineCard: true },
       { id: 'leave', label: 'Bow and walk on', hint: 'Some places are better left undisturbed.' },
     ] },
   { id: 'well', title: 'Cursed Well', icon: '🕳️',
     text: 'The well water catches the light in a way that feels almost inviting. The air above it is strangely still.',
     choices: [
-      { id: 'drink', label: 'Taste the water', hint: 'It looks clear. That may not mean it is kind.', heal: 8, trinket: true },
+      { id: 'drink', label: 'Taste the water', hint: 'It looks clear. That may not mean it is kind.', heal: 8, wound: true },
+      { id: 'upgrade', label: 'Dip a card in the water', hint: 'The surface ripples around whatever you offer.', upgrade: true },
       { id: 'leave', label: 'Keep walking', hint: 'The path ahead is dry, and quiet.' },
     ] },
   { id: 'pack', title: 'Forgotten Pack', icon: '🎒',
@@ -239,23 +256,27 @@ var EVENTS = [
     choices: [
       { id: 'open', label: 'Unfasten the straps', hint: 'Whatever is inside has waited a long time.', trinket: true },
       { id: 'essence', label: 'Search the outer pockets', hint: 'The lining crackles faintly under your fingers.', essence: 12 },
+      { id: 'notes', label: 'Read the folded notes', hint: 'Someone practiced a technique until the page tore.', lineCard: true, life: -3 },
     ] },
   { id: 'wanderer', title: 'Hooded Wanderer', icon: '🧙',
     text: 'A hooded figure waits at the fork. One hand is closed. The other is open.',
     choices: [
       { id: 'charm', label: 'Accept the open hand', hint: 'Something small glints beneath the cloak.', trinket: true },
       { id: 'pay', label: 'Take the closed hand', hint: 'The fingers uncurl slowly, as if reluctant.', essence: 16 },
+      { id: 'train', label: 'Ask for a lesson', hint: 'The figure offers to sharpen one of your cards.', upgrade: true, essence: -8 },
     ] },
   { id: 'altar', title: 'Cracked Altar', icon: '🕯️',
     text: 'Old wax has pooled on a cracked altar. A small relic hums when you draw near.',
     choices: [
       { id: 'relic', label: 'Lift the relic', hint: 'The hum grows louder in your palm.', life: -4, trinket: true },
       { id: 'pray', label: 'Kneel, then leave', hint: 'The altar asks for nothing you can name.', heal: 6 },
+      { id: 'offer', label: 'Offer a card to the flame', hint: 'The altar takes one card and leaves a stronger one.', transform: true },
     ] },
   { id: 'cache', title: 'Hidden Cache', icon: '📦',
     text: 'Loose stones hide a cache. One wrapped bundle feels heavier than the others.',
     choices: [
       { id: 'bundle', label: 'Take the heavier bundle', hint: 'The wrapping is warm, as if recently held.', trinket: true },
+      { id: 'focus', label: 'Take the lighter bundle', hint: 'It hums with leftover Echoes.', nextMemory: 2 },
       { id: 'skip', label: 'Cover the stones again', hint: 'The path continues either way.' },
     ] },
 ];

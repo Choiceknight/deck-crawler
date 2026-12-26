@@ -18,16 +18,30 @@ const sleep = ms => new Promise(r => setTimeout(r, ms * playPace()));
 
 let G = null;     // run state
 let fxQ = [];
+const META_KEY = 'qfg-meta-v1';
+const UNLOCK_CARD = { paladin: 'pal_zealot', mage: 'mag_lock', shinobi: 'shi_execute' };
+const CHALLENGE_LIFE = 52;
+function loadMeta() {
+  try { return Object.assign({ clears: {}, challenge: false }, JSON.parse(localStorage.getItem(META_KEY) || '{}')); }
+  catch (e) { return { clears: {}, challenge: false }; }
+}
+function saveMeta() { try { localStorage.setItem(META_KEY, JSON.stringify(META)); } catch (e) {} }
+let META = loadMeta();
+function sfx(name) { if (typeof SFX !== 'undefined') SFX.play(name); }
+function muteLabel() { return (typeof SFX !== 'undefined' && SFX.muted()) ? 'Sound off' : 'Sound on'; }
 
 /* ---------------- Run ---------------- */
 let PICKING = false;      // true while choosing a starter champion line (no run exists yet)
+let PICKING_CMDR = false; // true while choosing a commander after the champion line
+let PENDING_LINE = null;  // champion line chosen before the commander pick
 let TUTORIAL = false;     // the pick leads to a single practice battle instead of a run
 let GLOSSARY = null;      // { tab, q } while the card glossary is open
 let MENU_INSPECT = null;  // right-click inspect outside a run (glossary)
 
-function showTitle() { G = null; PICKING = false; TUTORIAL = false; GLOSSARY = null; MENU_INSPECT = null; render(); }
-function showPick(tutorial) { G = null; PICKING = true; TUTORIAL = !!tutorial; GLOSSARY = null; MENU_INSPECT = null; render(); }
-function showGlossary() { G = null; PICKING = false; GLOSSARY = { tab: 'all', q: '' }; MENU_INSPECT = null; render(); }
+function showTitle() { G = null; PICKING = false; PICKING_CMDR = false; PENDING_LINE = null; TUTORIAL = false; GLOSSARY = null; MENU_INSPECT = null; render(); }
+function showPick(tutorial) { G = null; PICKING = true; PICKING_CMDR = false; PENDING_LINE = null; TUTORIAL = !!tutorial; GLOSSARY = null; MENU_INSPECT = null; render(); }
+function showCommanderPick(lineKey) { G = null; PICKING = false; PICKING_CMDR = true; PENDING_LINE = lineKey; GLOSSARY = null; MENU_INSPECT = null; render(); }
+function showGlossary() { G = null; PICKING = false; PICKING_CMDR = false; PENDING_LINE = null; GLOSSARY = { tab: 'all', q: '' }; MENU_INSPECT = null; render(); }
 
 // Guided lesson: a fixed opening hand against the Goblin Warband, with a coach that explains each mechanic.
 const TUTO_HAND = {
@@ -35,10 +49,11 @@ const TUTO_HAND = {
   mage: ['mag1', 'mag_imp', 'mag_staff', 'mag_arcane', 'mag2'],
   shinobi: ['shi1', 'shi_scout', 'shi_katana', 'shi_flurry', 'shi2'],
 };
-function startTutorial(lineKey) {
+function startTutorial(lineKey, cmdrKey) {
   PICKING = false;
+  PICKING_CMDR = false;
   G = {
-    screen: 'combat', tutorial: true, line: lineKey, coach: { step: 0 },
+    screen: 'combat', tutorial: true, line: lineKey, commander: cmdrKey || 'heroics', coach: { step: 0 },
     p: { life: RUN.START_LIFE, maxLife: RUN.START_LIFE },
     deck: startDeckFor(lineKey).map(mkInst),
     map: [], floor: 1, last: null, path: [],
@@ -67,9 +82,9 @@ const TUTO_FOCUS = {
 const COACH = [
   { title: 'Welcome', spot: 'cmdr0', text: 'You are the commander. Your life is the glowing bar under your portrait. Reduce the enemy commander to 0 life to win. If your life hits 0, you lose.' },
   { title: 'The field', spot: 'zones', text: 'Each side has 4 champion and ally zones, a deck and a void. The glowing zones are your deck and void. Played cards that leave the field go to the void. When the deck runs out, the void is shuffled back into the deck.' },
-  { title: 'Memory', spot: 'gauge', text: 'The glowing gauge in the middle is memory. A battle starts at 0. Playing a card spends its cost and slides the marker toward your opponent. If the marker crosses 0, your turn ends and the opponent starts with the overflow.' },
+  { title: 'Echoes', spot: 'gauge', text: 'The glowing gauge in the middle is Echoes. A battle starts at 0. Playing a card spends its cost and slides the marker toward your opponent. If the marker crosses 0, your turn ends and the opponent starts with the overflow.' },
   { title: 'Cancel', wait: 'cancel', focus: 'champ', text: 'Click the glowing champion to select it. If you decide not to play a card, right-click to cancel. The card stays in your hand.' },
-  { title: 'Play a champion', wait: 'summon', focus: 'champ', text: 'Play the glowing champion. Drag it onto any of your four zones, or click it and then click it again. Allies are played the same way. Right-click to cancel if you decide not to play it. A card that costs more than your memory can still be played: the extra cost is handed to the opponent and your turn ends.' },
+  { title: 'Play a champion', wait: 'summon', focus: 'champ', text: 'Play the glowing champion. Drag it onto any of your four zones, or click it and then click it again. Allies are played the same way. Right-click to cancel if you decide not to play it. A card that costs more than your Echoes can still be played: the extra cost is handed to the opponent and your turn ends.' },
   { title: 'Summoning sickness', spot: 'sick', text: 'When a champion or ally is first played they cannot attack due to summoning sickness.' },
   { title: 'Attack', wait: 'attack', needTurn: true, spot: 'ready', text: 'When your champion or ally is ready, hover the glowing champion or ally and click the Attack box that appears above it. Then click the enemy commander or a suspended enemy champion or ally.' },
   { title: 'Guard and blocking', text: 'A Guard champion or ally can block an attack aimed at its commander, but only while it is untapped. If a blocker is offered, you choose whether to block or take the hit.' },
@@ -82,7 +97,7 @@ const COACH = [
   { title: 'Reading cards', wait: 'inspect', spot: 'minefield', text: 'Click the glowing champion or ally on the field, or right-click any card, to open the zoom window. That window shows the card details.' },
   { title: 'Turn log', spot: 'log', text: 'The Turn log sits beside your commander. It records what happens each turn, including plays, attacks, and damage.' },
   { title: 'Opponent speed', wait: 'foespeed', spot: 'foespeed', text: 'The 2x Speed button is under the opponent commander. Click the glowing button to play the opponent\'s turn at double speed. Click it again later to return to normal speed.' },
-  { title: 'Passing', wait: 'pass', needTurn: true, spot: 'pass', text: 'Click the glowing Pass button, or press E, when you are done. The opponent then starts their turn with 3 memory.' },
+  { title: 'Passing', wait: 'pass', needTurn: true, spot: 'pass', text: 'Click the glowing Pass button, or press E, when you are done. The opponent then starts their turn with 3 Echoes.' },
   { title: 'The run', text: 'A real run is a map that moves left to right. Each act has fights, elites, campfires, and a boss. Later acts stay hidden until you reach them. Beating fights earns Temporal Essence, which shops accept. At a campfire you can rest to heal, recruit new cards into your deck, or purge a card you no longer want.' },
   { title: 'Your turn', free: true, text: 'That covers the rules. Finish this practice battle, or leave from the menu when you are ready. Good luck.' },
 ];
@@ -252,18 +267,26 @@ function coachNext() {
   coachCatchUp();
 }
 
-function newRun(lineKey) {
+function newRun(lineKey, cmdrKey) {
   PICKING = false;
+  PICKING_CMDR = false;
+  const challenge = !!META.challenge;
+  const life = challenge ? CHALLENGE_LIFE : RUN.START_LIFE;
+  const deck = startDeckFor(lineKey).map(id => mkInst(id));
+  if (META.clears[lineKey] && UNLOCK_CARD[lineKey]) deck.push(mkInst(UNLOCK_CARD[lineKey]));
   G = {
     screen: 'map',
     line: lineKey,
-    p: { life: RUN.START_LIFE, maxLife: RUN.START_LIFE },
-    deck: startDeckFor(lineKey).map(mkInst),
+    commander: cmdrKey || 'heroics',
+    challenge,
+    p: { life, maxLife: life },
+    deck,
     map: genMap(),
     floor: 0, last: null, path: [],
     essence: RUN.START_ESSENCE, trinkets: [], potions: [], nextMemory: 0,
     g: null, ui: null, reward: null, draft: null, campDraft: null, event: null, shop: null, modal: null, toast: null, pv: null, inspect: null,
   };
+  sfx('click');
   render();
 }
 
@@ -383,15 +406,17 @@ function enterNode(f, i) {
   if (type === 'event') { G.event = { data: rollEvent(), done: false, result: '' }; G.screen = 'event'; render(); return; }
   if (type === 'shop') { G.shop = rollShop(G.line, G.trinkets); G.screen = 'shop'; render(); return; }
   const enc = encounterFor(type, f);
-  startBattle(enc.key, type, enc.scale, f);
+  startBattle(enc.key, type, enc.scale * (G.challenge ? 1.15 : 1), f);
 }
 
 /* ---------------- Battle flow ---------------- */
 function startBattle(enemyKey, kind, scale, floor) {
   const e = ENEMIES[enemyKey];
-  const pcfg = { name: 'You', icon: '🧙', life: G.p.life, maxLife: G.p.maxLife, deck: G.deck.slice() };
+  const cmd = COMMANDERS[G.commander];
+  const pcfg = { name: cmd ? cmd.name : 'You', icon: cmd ? cmd.icon : '🧙', life: G.p.life, maxLife: G.p.maxLife, deck: G.deck.slice(), commander: G.commander };
   const elife = Math.round(e.life * (scale || 1));
-  const ecfg = { name: e.name, icon: e.icon, life: elife, maxLife: elife, aggr: e.aggr, deck: e.deck.map(mkInst) };
+  const ab = typeof BOSS_ABILITIES !== 'undefined' ? BOSS_ABILITIES[enemyKey] : null;
+  const ecfg = { name: e.name, icon: e.icon, life: elife, maxLife: elife, aggr: e.aggr, deck: e.deck.map(mkInst), bossAbility: ab ? ab.id : null };
   G.g = newGame(pcfg, ecfg);
   applyBattleStart();
   G.ui = { kind, f: floor, sel: null, atk: null, busy: true, prompt: null, enemyKey, last: null, holdUids: null };
@@ -405,7 +430,7 @@ function startBattle(enemyKey, kind, scale, floor) {
 
 // A banner that sweeps across the board to announce whose turn it is. Never blocks input.
 function turnBanner(mine) {
-  const old = document.querySelector('.turnbanner');
+  const old = document.querySelector('.turnbanner:not(.abilbanner)');
   if (old) old.remove();
   const name = mine ? 'YOUR TURN' : (G.g.sides[1].name.toUpperCase() + "'S TURN");
   const el = document.createElement('div');
@@ -415,28 +440,53 @@ function turnBanner(mine) {
   document.body.appendChild(el);
   setTimeout(() => el.remove(), 2200 * playPace());
 }
+function abilityBanner(name) {
+  const old = document.querySelector('.abilbanner');
+  if (old) old.remove();
+  const info = bossAbilityById(name);
+  const el = document.createElement('div');
+  el.className = 'turnbanner abilbanner';
+  el.innerHTML = '<span><b>' + name.toUpperCase() + '</b>' + (info && info.banner ? '<i>' + info.banner + '</i>' : '') + '</span>';
+  el.style.setProperty('--dur', (2.15 * playPace()) + 's');
+  document.body.appendChild(el);
+  sfx('react');
+  setTimeout(() => el.remove(), 2200 * playPace());
+}
+function bossAbilityById(nameOrId) {
+  if (typeof BOSS_ABILITIES === 'undefined') return null;
+  const keys = Object.keys(BOSS_ABILITIES);
+  for (let i = 0; i < keys.length; i++) {
+    const ab = BOSS_ABILITIES[keys[i]];
+    if (ab.id === nameOrId || ab.ability === nameOrId) return ab;
+  }
+  return null;
+}
 
 const uiG = () => G.g;
 const isMyTurn = () => G.g && !G.g.over && G.g.turn === 0 && !G.ui.busy;
 
 function queueEvents() {
+  const banners = [];
   G.g.events.forEach(e => {
     const key = e.type === 'shuffle' ? 'deck' + e.side : e.idx != null ? 's' + e.side + '-' + e.idx : 'c' + e.side;
-    if (e.type === 'shuffle') { fx(key, '🔀 Shuffled', 'buff'); fx(key, '', 'shufflefx'); }
-    else if (e.type === 'summon') fx(key, '', 'land');
-    else if (e.type === 'equip') fx(key, '', 'equipfx');
-    else if (e.type === 'dmg') fx(key, '-' + e.amount, 'dmg', true);
-    else if (e.type === 'heal') fx(key, '+' + e.amount, 'heal');
-    else if (e.type === 'ward') fx(key, '🛡️ Immune', 'blk');
-    else if (e.type === 'wardup') fx(key, '✨ Ward', 'blk');
-    else if (e.type === 'draw') fx(key, '🃏 +' + e.amount, 'buff');
-    else if (e.type === 'mem') fx('gauge', '⏳ +' + e.amount, 'buff');
+    if (e.type === 'summon') { fx(key, '', 'land'); sfx('play'); }
+    else if (e.type === 'equip') { fx(key, '', 'equipfx'); sfx('equip'); }
+    else if (e.type === 'dmg') { fx(key, '-' + e.amount, 'dmg', true); sfx('hit'); }
+    else if (e.type === 'heal') { fx(key, '+' + e.amount, 'heal'); sfx('heal'); }
+    else if (e.type === 'ward') { fx(key, '🛡️ Immune', 'blk'); sfx('block'); }
+    else if (e.type === 'wardup') { fx(key, '✨ Ward', 'blk'); sfx('react'); }
+    else if (e.type === 'draw') { fx(key, '🃏 +' + e.amount, 'buff'); sfx('draw'); }
+    else if (e.type === 'mem') { fx('gauge', '⏳ +' + e.amount, 'buff'); sfx('memory'); }
     else if (e.type === 'buff') fx(key, '+' + e.amount, 'buff');
-    else if (e.type === 'destroy') fx(key, '💥', 'dmg');
-    else if (e.type === 'clash') fx(key, '', 'shake');
-    else if (e.type === 'evolve') { fx(key, '⬆ EVOLVE!', 'buff'); fx(key, '', 'flash'); }
+    else if (e.type === 'destroy') { fx(key, '💥', 'dmg'); sfx('destroy'); }
+    else if (e.type === 'clash') { fx(key, '', 'shake'); sfx('attack'); }
+    else if (e.type === 'evolve') { fx(key, '⬆ EVOLVE!', 'buff'); fx(key, '', 'flash'); sfx('evolve'); }
+    else if (e.type === 'heroic') { fx(key, '🛡️ Saved', 'blk'); sfx('block'); }
+    else if (e.type === 'shuffle') { fx(key, '🔀 Shuffled', 'buff'); fx(key, '', 'shufflefx'); sfx('shuffle'); }
+    else if (e.type === 'bossabil') banners.push(e.text);
   });
   G.g.events = [];
+  banners.forEach((name, i) => setTimeout(() => abilityBanner(name), i * 700 * playPace()));
 }
 function fx(key, text, cls, shake) { fxQ.push({ key, text, cls }); if (shake) fxQ.push({ key, text: '', cls: 'shake' }); }
 
@@ -455,6 +505,20 @@ async function afterPlayerAction(mark) {
   else await beat(550);
 }
 
+function openVoidAffectionChoice() {
+  if (!G || !G.g || !voidAffectionReady(G.g, 0)) return;
+  G.modal = 'voidchoice';
+  render();
+}
+
+function activateVoidAffection(idx) {
+  if (!G || !G.g || !takeVoidAffection(G.g, 0, idx)) return;
+  G.modal = null;
+  if (G.ui) G.ui.voidPick = null;
+  queueEvents();
+  render();
+}
+
 // Short lock after player actions so results can be read before the next click.
 async function beat(ms) {
   if (!G.ui) return;
@@ -470,19 +534,29 @@ async function checkBattleEnd() {
   G.ui.busy = true;
   G.p.life = Math.max(0, g.sides[0].life);
   await sleep(1000);
-  if (g.winner !== 0) { G.screen = 'dead'; render(); return; }
-  if (G.tutorial) { G.screen = 'victory'; render(); return; }
+  if (g.winner !== 0) { sfx('lose'); G.screen = 'dead'; render(); return; }
+  if (G.tutorial) { sfx('win'); G.screen = 'victory'; render(); return; }
   const kind = G.ui.kind;
   if (kind === 'boss') {
     G.essence += victoryEssence('boss');
     afterBattleTrinkets();
-    if (G.ui.f >= RUN.FLOORS - 1) { G.screen = 'victory'; render(); return; }   // the final boss
+    if (G.ui.f >= RUN.FLOORS - 1) {
+      sfx('win');
+      META.clears[G.line] = (META.clears[G.line] || 0) + 1;
+      saveMeta();
+      G.actVictory = { act: RUN.ACTS, final: true };
+      G.screen = 'actvictory';
+      render();
+      return;
+    }
     const name = ENEMIES[G.ui.enemyKey].name;
     G.p.maxLife += RUN.BOSS_MAXLIFE;
     G.p.life = Math.min(G.p.maxLife, G.p.life + Math.round(G.p.maxLife * RUN.BOSS_HEAL_PCT));
     G.draft = { kind: 'boss', picked: [], cards: rollDraft(G.line, 'boss'),
       title: name + ' is defeated!', note: 'Boss spoils: +' + RUN.BOSS_MAXLIFE + ' max life, a heal, and ' + victoryEssence('boss') + ' Temporal Essence. Choose up to ' + RUN.DRAFT_PICKS + ' cards to add to your deck.' };
-    G.screen = 'draft';
+    sfx('win');
+    G.actVictory = { act: actOf(G.ui.f) + 1, final: false };
+    G.screen = 'actvictory';
     render();
     return;
   }
@@ -495,6 +569,7 @@ async function checkBattleEnd() {
   G.reward = { cards: rollReward(G.line, elite), elite,
     note: (elite ? 'Elite defeated! +' + RUN.ELITE_MAXLIFE + ' max life.' : 'Victory! Recovered ' + fightHealAmount() + ' life.') + ' Gained ' + gained + ' Temporal Essence.' };
   G.screen = 'reward';
+  sfx('reward');
   render();
 }
 
@@ -1183,6 +1258,7 @@ async function doAttack(ci, target) {
       await sleep(280);
     }
   }
+  if (blk != null && blk >= 0) sfx('block');
   await animateStrike(0, ci, hitEl);
   if (intercept) {
     intercept.classList.add('hit');
@@ -1203,6 +1279,7 @@ async function passTurn() {
   clearSel();
   const mark = beginMotion();
   pass(G.g, 0);
+  sfx('pass');
   coachAdvance('pass');
   await afterPlayerAction(mark);
 }
@@ -1211,6 +1288,20 @@ async function passTurn() {
 function askBlock(attacker, cands) {
   return new Promise(resolve => {
     G.ui.prompt = { attacker, cands, resolve };
+    render();
+  });
+}
+
+function askReaction() {
+  return new Promise(resolve => {
+    G.ui.react = { resolve };
+    render();
+  });
+}
+
+function askSacrifice(attacker, targetIdx) {
+  return new Promise(resolve => {
+    G.ui.prompt = { kind: 'sacrifice', attacker, targetIdx, resolve };
     render();
   });
 }
@@ -1229,6 +1320,17 @@ async function runEnemyTurn() {
   queueEvents();
   turnBanner(false);
   await sleep(2000);   // let the turn change sink in
+  if (!G.tutorial && (g.reactMem || 0) > 0) {
+    const choice = await askReaction();
+    if (choice && applyReaction(g, choice)) {
+      sfx('react');
+      queueEvents();
+      render();
+      await sleep(700);
+    }
+    g.reactMem = 0;
+    if (G.ui) G.ui.react = null;
+  }
   let guard = 0;
   while (!g.over && g.turn === 1 && guard++ < 60) {
     const a = AI.next(g, 1);
@@ -1273,11 +1375,14 @@ async function runEnemyTurn() {
       render();
       await sleep(1200);
       let blk = null;
+      let sacrifice = false;
       if (a.target.kind === 'commander') {
         const cands = g.sides[0].ward ? [] : blockCandidates(g, 0, atk);
         if (cands.length) blk = await askBlock(atk, cands);
+      } else if (a.target.kind === 'champion' && canHeroicSacrifice(g, 0, atk, a.target.idx)) {
+        sacrifice = await askSacrifice(atk, a.target.idx);
       }
-      let hitEl = targetEl(0, a.target);
+      let hitEl = sacrifice ? targetEl(0, { kind: 'commander' }) : targetEl(0, a.target);
       let intercept = null;
       if (blk != null && blk >= 0) {
         intercept = await animateBlock(0, blk, targetEl(0, { kind: 'commander' }));
@@ -1287,6 +1392,8 @@ async function runEnemyTurn() {
           await sleep(280);
         }
       }
+      if (blk != null && blk >= 0) sfx('block');
+      if (sacrifice) sfx('block');
       await animateStrike(1, a.ci, hitEl);
       if (intercept) {
         intercept.classList.add('hit');
@@ -1294,11 +1401,18 @@ async function runEnemyTurn() {
       }
       endIntercept(intercept);
       const mark = beginMotion();
-      attack(g, 1, a.ci, a.target, blk);
+      attack(g, 1, a.ci, a.target, blk, sacrifice);
       ui.acting = null;
       queueEvents();
       await settleMotion(mark);
       await sleep(2100);                            // let the result be read
+      continue;
+    } else if (a.type === 'decree') {
+      const mark = beginMotion();
+      if (!useImperialDecree(g, 1)) pass(g, 1);
+      queueEvents();
+      await settleMotion(mark);
+      await sleep(2100);
       continue;
     }
     queueEvents();
@@ -1321,6 +1435,7 @@ function typeLabel(d) {
     if (d.lineCard || d.rarity === 'boss') return 'Champion';
     return 'Ally';
   }
+  if (d.type === 'curse' || d.curse) return 'Curse';
   return d.type === 'spell' ? 'Spell' : 'Equipment';
 }
 
@@ -1332,8 +1447,8 @@ function kwBadges(d, champ) {
   return kws.join('');
 }
 
-const RAR_GEM = { common: '◆', uncommon: '◆', rare: '◆', theme: '✦', boss: '☠' };
-const RAR_NAME = { theme: 'Signature card of your line', boss: 'Boss card' };
+const RAR_GEM = { common: '◆', uncommon: '◆', rare: '◆', theme: '✦', boss: '☠', curse: '◆' };
+const RAR_NAME = { theme: 'Signature card of your line', boss: 'Boss card', curse: 'Curse card' };
 // ONE card template for every card in the game (hand, field, zoomed views, rewards, deck lists, flying cards).
 //   [cost]  Name            <- play cost is always top-left
 //   [      art box       ]
@@ -1344,7 +1459,7 @@ const RAR_NAME = { theme: 'Signature card of your line', boss: 'Boss card' };
 // o.power: current power to show (defaults to base power); o.champ: field champion (adds equipment keywords)
 function cardHTML(id, o) {
   o = o || {};
-  const d = CARDS[id];
+  const d = cardView(id, o.up);
   let pow = '', powCls = '';
   if (d.type === 'champion') {
     const p = o.power != null ? Number(o.power) : d.power;
@@ -1355,7 +1470,7 @@ function cardHTML(id, o) {
   const powHTML = pow !== '' ? `<div class="c-pow ${powCls}">${pow}</div>` : '';
   const textHTML = `<div class="c-text"><div class="c-rules">${rules}</div>${o.size !== 'field' ? powHTML : ''}</div>`;
   const footHTML = o.size === 'field' ? `${textHTML}${powHTML}` : textHTML;
-  return `<div class="card ${d.type} ${d.rarity} sz-${o.size || 'pv'} ${d.evolveFrom ? 'has-evo' : ''} ${o.cls || ''}" ${o.attrs || ''}>
+  return `<div class="card ${d.type} ${d.rarity} sz-${o.size || 'pv'} ${d.evolveFrom ? 'has-evo' : ''} ${o.up ? 'upgraded' : ''} ${o.cls || ''}" ${o.attrs || ''}>
     <div class="c-top"><div class="c-cost">${d.cost}</div><div class="c-head"><div class="c-name"><span>${d.name}</span></div></div></div>
     <div class="c-art">${cardArtSVG(id)}</div>
     <div class="c-type"><span class="c-tl">${typeLabel(d)}</span><span class="c-kw">${rar}${kwBadges(d, o.champ)}</span></div>
@@ -1367,12 +1482,13 @@ function cardHTML(id, o) {
 
 function handCardHTML(inst, i, cls) {
   const arriving = G.ui && G.ui.holdUids && G.ui.holdUids[inst.uid] ? ' arriving' : '';
-  return cardHTML(inst.id, { size: 'hand', cls: 'hc inhand ' + (cls || '') + arriving, attrs: `data-act="hand" data-i="${i}" data-uid="${inst.uid}" data-pv="${inst.id}"` });
+  return cardHTML(inst.id, { size: 'hand', up: !!inst.up, cls: 'hc inhand ' + (cls || '') + arriving, attrs: `data-act="hand" data-i="${i}" data-uid="${inst.uid}" data-pv="${inst.id}${inst.up ? '|1' : ''}"` });
 }
 
 function plainCardHTML(idOrInst, attrs) {
   const id = idOrInst.id || idOrInst;
-  return cardHTML(id, { size: 'hand', cls: 'hc', attrs: `${attrs || ''} data-pv="${id}"` });
+  const up = !!(idOrInst && idOrInst.up);
+  return cardHTML(id, { size: 'hand', up, cls: 'hc', attrs: `${attrs || ''} data-pv="${id}${up ? '|1' : ''}"` });
 }
 
 function canShowAttackIcon(side, idx) {
@@ -1403,7 +1519,7 @@ function champHTML(c, side, idx, extraCls) {
     ${canShowAttackIcon(side, idx) ? attackIconHTML(idx) : ''}
     <div class="stack ${c.suspended ? 'susp' : ''} ${c.sick ? 'sick' : ''} ${acting ? 'acting' : ''} ${extraCls || ''}">
       ${srcs}${eqs}
-      ${cardHTML(c.card.id, { size: 'field', cls: 'fc', power: p, champ: c,
+      ${cardHTML(c.card.id, { size: 'field', up: !!c.card.up, cls: 'fc', power: p, champ: c,
         extra: c.sick ? '<div class="sickbadge" title="Summoning sickness: cannot attack until your next turn">🌱</div>' : '' })}
     </div>
   </div>`;
@@ -1414,18 +1530,53 @@ function zoneHTML(label, count, extra, attrs, top) {
     ${top || ''}<div class="zl">${label}</div><div class="zn">${count}</div></div></div>`;
 }
 
+function commanderAbility(s) {
+  if (!G) return null;
+  if (s === 0) return G.commander ? COMMANDERS[G.commander] || null : null;
+  const key = G.ui && G.ui.enemyKey;
+  return key && typeof BOSS_ABILITIES !== 'undefined' ? BOSS_ABILITIES[key] || null : null;
+}
+function abilitySpent(s) {
+  const g = G.g, sd = g.sides[s], cmd = commanderAbility(s);
+  if (!cmd) return false;
+  if (cmd.id === 'void') return !voidAffectionReady(g, 0);
+  if (cmd.id === 'echoes') return !!sd.echoRetained;
+  if (cmd.id === 'heroics') return !!sd.heroicUsed;
+  if (cmd.id === 'rootbound') return !!g.sides[1].rootboundUsed;
+  if (cmd.id === 'phylactery') return !!g.sides[1].phylacteryUsed;
+  if (cmd.id === 'decree') return !!g.sides[1].decreeUsed;
+  return false;
+}
+function abilityBoxHTML(s) {
+  const cmd = commanderAbility(s);
+  if (!cmd) return '';
+  const ready = (cmd.id === 'void' && voidAffectionReady(G.g, 0)) ||
+    (cmd.id === 'decree' && canImperialDecree(G.g, 1)) ||
+    (cmd.id === 'rootbound' && !G.g.sides[1].rootboundUsed) ||
+    (cmd.id === 'phylactery' && !G.g.sides[1].phylacteryUsed) ||
+    cmd.id === 'feast';
+  const spent = abilitySpent(s);
+  return `<button type="button" class="abilbox ${cmd.id}${ready ? ' ready' : ''}${spent ? ' spent' : ''}" data-act="abil" data-abil="${cmd.id}" aria-label="${cmd.ability}">${cmd.ability}</button>`;
+}
 function commanderHTML(s) {
   const g = G.g, sd = g.sides[s], ui = G.ui;
   const targetable = s === 1 && ui.atk !== null && isMyTurn();
   const coachCmdr = coachOn() && ((coachStep().spot === 'cmdr0' && s === 0) || (coachStep().wait === 'attack' && s === 1 && ui.atk !== null));
   const pct = Math.max(0, sd.life / sd.maxLife * 100);
-  return `<div class="cmdr ${s === 1 ? 'enemy' : 'me'} ${targetable ? 'targetable' : ''} ${coachCmdr ? 'coachglow' : ''} ${g.turn === s && !g.over ? 'active' : ''}"
+  const chips = [];
+  if (sd.ward) chips.push('<div class="wardchip">✨ Immune</div>');
+  if (sd.brace) chips.push('<div class="wardchip bracechip">Brace -' + sd.brace + '</div>');
+  const portrait = s === 0 && G.commander ? commanderPortraitSVG(G.commander) : portraitSVG(s === 0 ? 'you' : (G.ui && G.ui.enemyKey) || 'goblins');
+  return `<div class="cmdrwrap${s === 0 ? ' mine' : ''}">
+    <div class="cmdrstatus">${chips.join('')}</div>
+    <div class="cmdr ${s === 1 ? 'enemy' : 'me'} ${targetable ? 'targetable' : ''} ${coachCmdr ? 'coachglow' : ''} ${g.turn === s && !g.over ? 'active' : ''}"
       data-act="cmdr" data-s="${s}" data-fx="c${s}">
-    <div class="csprite">${portraitSVG(s === 0 ? 'you' : (G.ui && G.ui.enemyKey) || 'goblins')}</div>
+    <div class="csprite">${portrait}</div>
+    ${abilityBoxHTML(s)}
     <div class="cn">${sd.name}</div>
     <div class="lifebar"><div class="fill" style="width:${pct}%"></div><div class="txt">❤️ ${sd.life} / ${sd.maxLife}</div></div>
-    ${sd.ward ? '<div class="wardchip">✨ Immune</div>' : '<div class="wardchip none">&nbsp;</div>'}
-    <div class="cinfo">🃏 ${sd.hand.length} in hand</div>
+    ${s === 0 ? '' : `<div class="cinfo">🃏 ${sd.hand.length} in hand</div>`}
+  </div>
   </div>`;
 }
 
@@ -1466,7 +1617,7 @@ function fieldHTML(s) {
   cells.push(slotCell(0), slotCell(1),
     zoneHTML('Deck', sd.deck.length, 'deck' + (coachOn() && coachStep().spot === 'zones' && s === 0 ? ' coachglow' : ''), `data-fx="deck${s}"`),
     slotCell(2), slotCell(3),
-    zoneHTML('Void', sd.void.length, 'void' + (coachOn() && coachStep().spot === 'zones' && s === 0 ? ' coachglow' : ''), `data-act="void" data-s="${s}"`));
+    zoneHTML('Void', sd.void.length, 'void' + (s === 0 && voidAffectionReady(g, 0) ? ' ready' : '') + (coachOn() && coachStep().spot === 'zones' && s === 0 ? ' coachglow' : ''), `data-act="void" data-s="${s}"`));
   return `<div class="field">${cells.join('')}</div>`;
 }
 
@@ -1507,8 +1658,10 @@ function topbar() {
     <div class="stat">🃏 ${G.deck.length} cards</div>
     ${G.tutorial ? '' : `<div class="stat" title="Temporal Essence">💠 ${G.essence || 0}</div>`}
     <div class="stat" title="Your evolution line">${LINES[G.line].icon} ${LINES[G.line].name} line</div>
+    ${G.commander && COMMANDERS[G.commander] ? `<div class="stat" title="${COMMANDERS[G.commander].ability}">${COMMANDERS[G.commander].icon} ${COMMANDERS[G.commander].name}</div>` : ''}
     ${trinketBarHTML()}
     <div class="sp"></div>
+    <button class="link" data-act="mute">${muteLabel()}</button>
     <button class="link" data-act="viewdeck">View deck</button>
     <button class="link" data-act="restart">Restart</button>
   </div>`;
@@ -1631,6 +1784,27 @@ function hideChipPop() {
   const pop = document.getElementById('chip-pop');
   if (pop) { pop.hidden = true; pop.innerHTML = ''; }
 }
+function hideAbilityPop() {
+  const pop = document.getElementById('ability-pop');
+  if (pop) { pop.hidden = true; pop.innerHTML = ''; }
+}
+function showAbilityPop(btn) {
+  const pop = document.getElementById('ability-pop');
+  const cmd = COMMANDERS[btn.dataset.abil] || bossAbilityById(btn.dataset.abil);
+  if (!pop || !cmd) return;
+  pop.innerHTML = `<b>${cmd.ability}</b><span>${cmd.text}</span>`;
+  pop.hidden = false;
+  const r = btn.getBoundingClientRect();
+  const w = pop.offsetWidth, h = pop.offsetHeight;
+  let left = r.right + 10;
+  if (left + w > window.innerWidth - 8) left = r.left - w - 10;
+  if (left < 8) left = 8;
+  let top = r.top + r.height / 2 - h / 2;
+  if (top + h > window.innerHeight - 8) top = window.innerHeight - h - 8;
+  if (top < 8) top = 8;
+  pop.style.left = left + 'px';
+  pop.style.top = top + 'px';
+}
 function showChipPop(chip) {
   const pop = document.getElementById('chip-pop');
   const id = chip.dataset.pv;
@@ -1706,11 +1880,12 @@ function ensureReplaceLesson() {
 
 function render() {
   hideChipPop();
+  hideAbilityPop();
   syncAttackCursor();
   ensureReplaceLesson();
   if (G && G.screen === 'combat') coachCatchUp();
   if (!G) {
-    let html = GLOSSARY ? screenGlossary() : PICKING ? screenPick() : screenTitle();
+    let html = GLOSSARY ? screenGlossary() : PICKING_CMDR ? screenCommanderPick() : PICKING ? screenPick() : screenTitle();
     if (MENU_INSPECT) html += inspectHTML(MENU_INSPECT);
     $app.innerHTML = html;
     fitCardNames($app);
@@ -1731,12 +1906,16 @@ function render() {
     case 'shop': html = topbar() + screenShop(); break;
     case 'draft': html = topbar() + screenDraft(); break;
     case 'purge': html = topbar() + screenPurge(); break;
+    case 'smith': html = topbar() + screenSmith(); break;
     case 'dead': html = screenEnd(false); break;
+    case 'actvictory': html = screenActVictory(); break;
     case 'victory': html = G.tutorial ? screenEnd(true) : screenVictory(); break;
   }
   if (G.modal) html += modalHTML();
   if (G.inspect) html += inspectHTML();
   if (G.ui && G.ui.prompt) html += promptHTML();
+  if (G.ui && G.ui.react) html += reactHTML();
+  if (G.ui && G.ui.voidPick) html += voidPickHTML();
   if (G.toast) html += `<div class="toast">${G.toast}</div>`;
   html += coachHTML();
   $app.innerHTML = html;
@@ -1772,9 +1951,8 @@ function placeSide() {
   const logH = Math.max(120, Math.round(mr.height));
   const labelH = 24;
   const gap = 10;
-  const shift = 16;
   const left = Math.round(mr.left - gap - logW);
-  let top = Math.round(mr.top + shift);
+  let top = Math.round(mr.top);
   const height = labelH + logH;
   if (top + height > handTop - 8) top = Math.max(46, Math.round(handTop - 8 - height));
   $side.style.display = 'flex';
@@ -1813,11 +1991,12 @@ function screenTitle() {
   return `<div class="screen menu">
     <div class="menucard">
       <h1>Quest for Glory</h1>
-      <p>You are the Commander of your chosen Champion. Build your deck with allies, spells and equipment cards. Venture through the trails and gain eternal glory.</p>
+      <p>You are the Commander of your chosen Champion. Build your deck with allies, spells and equipment cards. Venture through the trials and gain eternal glory.</p>
       <div class="menubtns">
         <button class="btn big" data-act="start">Start Game</button>
         <button class="btn big ghost" data-act="tutorial">Tutorial Battle</button>
         <button class="btn big ghost" data-act="glossary">Card Glossary</button>
+        <button class="btn big ghost" data-act="mute">${muteLabel()}</button>
       </div>
     </div>
   </div>`;
@@ -1830,13 +2009,35 @@ function screenPick() {
       <img class="pickart" src="art/${rookie}.jpg" alt="" draggable="false">
       <span class="pickname">${L.name}</span>
       <span class="pickstyle">${L.blurb}</span>
+      ${META.clears[key] ? `<span class="pickunlock">Cleared · starts with ${CARDS[UNLOCK_CARD[key]].name}</span>` : ''}
     </button>`;
   }).join('');
+  const anyClear = Object.keys(META.clears).some(k => META.clears[k]);
   return `<div class="screen pick">
     <h2>${TUTORIAL ? 'Tutorial: choose a champion' : 'Choose your champion'}</h2>
     ${TUTORIAL ? '<p>A guided battle against the Goblin Warband. Follow the glowing card or button, and finish each task before the lesson continues.</p>' : ''}
     <div class="pickrow">${opts}</div>
-    ${TUTORIAL ? '<button class="btn ghost" data-act="menu">Back to menu</button>' : ''}
+    ${!TUTORIAL && anyClear ? `<button class="btn ${META.challenge ? '' : 'ghost'}" data-act="challenge">${META.challenge ? 'Hard March: On' : 'Hard March: Off'}</button><p>Hard March starts you at ${CHALLENGE_LIFE} life and gives enemies more life.</p>` : ''}
+    ${TUTORIAL ? '<button class="btn ghost" data-act="menu">Back to menu</button>' : '<button class="btn ghost" data-act="menu">Back to menu</button>'}
+  </div>`;
+}
+
+function screenCommanderPick() {
+  const opts = Object.keys(COMMANDERS).map(key => {
+    const C = COMMANDERS[key];
+    return `<button class="pickhero pickcmdr" data-act="choosecmdr" data-cmdr="${key}" aria-label="Choose ${C.name}">
+      <img class="pickart cmdrart" src="${commanderArtSrc(key)}" alt="${C.name}" draggable="false">
+      <span class="pickname">${C.name}</span>
+      <span class="pickability">${C.icon} ${C.ability}</span>
+      <span class="pickstyle">${C.text}</span>
+    </button>`;
+  }).join('');
+  const line = PENDING_LINE && LINES[PENDING_LINE] ? LINES[PENDING_LINE].name : 'champion';
+  return `<div class="screen pick">
+    <h2>${TUTORIAL ? 'Tutorial: choose a commander' : 'Choose your commander'}</h2>
+    <p>You will fight as this commander with the ${line} line. Each commander has a unique ability.</p>
+    <div class="pickrow">${opts}</div>
+    <button class="btn ghost" data-act="backchamp">Back to champions</button>
   </div>`;
 }
 
@@ -1957,7 +2158,7 @@ function screenCombat() {
       const evo = evolveTargets(g, 0, sel);
       hint = coachOn() && coachStep().wait === 'cancel' ? 'Right-click to cancel. The card stays in your hand.'
                : t ? (d.type === 'equipment' ? 'Drag it onto one of your champions or allies, or click a highlighted target. Right-click to cancel.' : 'Drag it onto a highlighted target, or click that target. Right-click to cancel.')
-               : evo.length ? `Click a glowing champion to EVOLVE it for a cost of ${d.evolveCost} (draws 1), or click the card again to play it for a cost of ${d.cost}. Right-click to cancel.`
+               : evo.length ? `Click a glowing champion to EVOLVE it for a cost of ${instEvolveCost(me.hand[sel])} (draws 1), or click the card again to play it for a cost of ${instCost(me.hand[sel])}. Right-click to cancel.`
                : d.type === 'champion' && coachOn() && coachStep().wait === 'replace' ? 'Click or drag onto a champion or ally to replace it. The old card returns to your hand. Right-click to cancel.'
                : d.type === 'champion' && g.sides[0].field.indexOf(null) < 0 ? 'Field is full. Click or drag onto a champion or ally to replace it. The old card returns to your hand. Right-click to cancel.'
                : d.type === 'champion' ? 'Drag it onto any empty zone, click an empty zone, or click the card again to summon it. You can also replace one champion or ally this turn. Right-click to cancel.'
@@ -2003,6 +2204,14 @@ function screenReward() {
 
 function screenEvent() {
   const ev = G.event, d = ev.data;
+  if (ev.pick) {
+    const title = ev.pick === 'upgrade' ? 'Choose a card to upgrade' : 'Choose a card to replace';
+    return `<div class="screen">
+      <h2>${title}</h2>
+      <div class="grid">${G.deck.map(c => plainCardHTML(c, `data-act="eventcard" data-uid="${c.uid}"`)).join('')}</div>
+      <button class="btn ghost" data-act="eventcancelpick">Back</button>
+    </div>`;
+  }
   if (ev.done) {
     return `<div class="screen">
       ${eventArtHTML(d)}
@@ -2021,13 +2230,33 @@ function screenEvent() {
 function resolveEvent(i) {
   const choice = G.event.data.choices[i];
   if (!choice) return;
-  const bits = [];
+  if (choice.essence < 0 && G.essence < -choice.essence) { showToast('Not enough Temporal Essence'); return; }
+  if (choice.upgrade || choice.transform) {
+    G.event.pending = choice;
+    G.event.pick = choice.upgrade ? 'upgrade' : 'transform';
+    render();
+    return;
+  }
+  finishEvent(choice, []);
+}
+function finishEvent(choice, extra) {
+  const bits = extra.slice();
   if (choice.heal) { G.p.life = Math.min(G.p.maxLife, G.p.life + choice.heal); bits.push('You recover ' + choice.heal + ' life.'); }
   if (choice.life) {
     G.p.life = Math.max(1, G.p.life + choice.life);
     bits.push(choice.life < 0 ? 'You lose ' + (-choice.life) + ' life.' : 'You gain ' + choice.life + ' life.');
   }
-  if (choice.essence) { G.essence += choice.essence; bits.push('You gain ' + choice.essence + ' Temporal Essence.'); }
+  if (choice.essence) {
+    G.essence += choice.essence;
+    bits.push(choice.essence < 0 ? 'You pay ' + (-choice.essence) + ' Temporal Essence.' : 'You gain ' + choice.essence + ' Temporal Essence.');
+  }
+  if (choice.nextMemory) { G.nextMemory = (G.nextMemory || 0) + choice.nextMemory; bits.push('The next battle starts with ' + choice.nextMemory + ' extra ' + (choice.nextMemory === 1 ? 'Echo' : 'Echoes') + '.'); }
+  if (choice.lineCard) {
+    const pool = lineRewardPool(G.line);
+    const id = pool.length ? rpick(pool) : null;
+    if (id) { G.deck.push(mkInst(id)); bits.push('You add ' + CARDS[id].name + ' to your deck.'); }
+  }
+  if (choice.wound) { G.deck.push(mkInst('wound')); bits.push('A Wound card slips into your deck.'); }
   if (choice.trinket) {
     const prefer = Math.random() < 0.55 ? 'good' : 'bad';
     const id = rollTrinket(G.trinkets, prefer) || rollTrinket(G.trinkets);
@@ -2036,9 +2265,31 @@ function resolveEvent(i) {
     if (!t) G.essence += 10;
   }
   if (!bits.length) bits.push('You leave the moment behind and continue on.');
+  G.event.pick = null;
+  G.event.pending = null;
   G.event.done = true;
   G.event.result = bits.join(' ');
   render();
+}
+function resolveEventCard(uid) {
+  const inst = G.deck.find(c => c.uid === uid);
+  const choice = G.event && G.event.pending;
+  if (!inst || !choice) return;
+  if (choice.upgrade) {
+    if (inst.up) { showToast('That card is already upgraded'); return; }
+    inst.up = true;
+    sfx('upgrade');
+    finishEvent(choice, ['You upgrade ' + CARDS[inst.id].name + '.']);
+    return;
+  }
+  if (choice.transform) {
+    if (isLineCard(inst)) { showToast('Your evolution line cannot be replaced'); return; }
+    const pool = fightPool(G.line);
+    const id = rpick(pool);
+    inst.id = id;
+    inst.up = false;
+    finishEvent(choice, ['The flame remakes that card into ' + CARDS[id].name + '.']);
+  }
 }
 function screenShop() {
   const s = G.shop;
@@ -2091,7 +2342,17 @@ function screenRest() {
       <button class="choice" data-act="rest"><div style="font-size:2.4rem">💤</div><b>Rest</b><span>Heal ${amt} life (${Math.round(RUN.REST_PCT * 100)}% of max).</span></button>
       <button class="choice" data-act="recruit"><div style="font-size:2.4rem">🎴</div><b>Recruit</b><span>See ${RUN.DRAFT_SIZE} champions, allies, spells and equipment. Add up to ${RUN.DRAFT_PICKS} to your deck.</span></button>
       <button class="choice" data-act="purgeopen"><div style="font-size:2.4rem">🗑️</div><b>Purge</b><span>Permanently remove a card from your deck.</span></button>
+      <button class="choice" data-act="smithopen"><div style="font-size:2.4rem">🔨</div><b>Smith</b><span>Upgrade a card: it costs 1 less and gains +1 Power if it has Power.</span></button>
     </div>
+  </div>`;
+}
+
+function screenSmith() {
+  return `<div class="screen">
+    <h2>Choose a card to upgrade</h2>
+    <p>An upgraded card costs 1 less. Champions and equipment also gain +1 Power.</p>
+    <div class="grid">${G.deck.map(c => plainCardHTML(c, `data-act="smith" data-uid="${c.uid}"`)).join('')}</div>
+    <button class="btn ghost" data-act="smithback">Back to campfire</button>
   </div>`;
 }
 
@@ -2120,6 +2381,16 @@ function screenPurge() {
   </div>`;
 }
 
+function recapHTML() {
+  if (!G || G.tutorial) return '';
+  const ups = G.deck.filter(c => c.up).length;
+  const relics = (G.trinkets || []).map(id => TRINKETS[id].name).join(', ') || 'none';
+  return `<div class="recap">
+    <p>${LINES[G.line].name} · ${G.deck.length} cards · ${ups} upgraded · floor ${G.floor}${G.challenge ? ' · Hard March' : ''}</p>
+    <p>Trinkets: ${relics}</p>
+  </div>`;
+}
+
 function screenEnd(win) {
   return `<div class="screen">
     <div class="big-emoji">${win ? '🏆' : '💀'}</div>
@@ -2127,15 +2398,48 @@ function screenEnd(win) {
     <p>${G.tutorial
       ? (win ? 'You won the practice battle. Ready for a real run?' : 'Your commander fell in the practice battle. Try again, or start a real run.')
       : `Your commander fell on floor ${G.floor} (Act ${actOf(Math.max(0, G.floor - 1)) + 1}) with a ${G.deck.length}-card deck.`}</p>
+    ${recapHTML()}
     <button class="btn big" data-act="${G.tutorial ? 'menu' : 'start'}">${G.tutorial ? 'Back to menu' : 'Try Again'}</button>
+  </div>`;
+}
+
+function victoryArtSrc() {
+  const line = (G && G.line) || 'paladin';
+  const cmdr = (G && G.commander) || 'heroics';
+  return 'victory/' + line + '-' + cmdr + '.jpg';
+}
+
+function actVictoryArtSrc() {
+  const line = (G && G.line) || 'paladin';
+  const cmdr = (G && G.commander) || 'heroics';
+  const act = (G && G.actVictory && G.actVictory.act) || 1;
+  return 'victory/act' + act + '-' + line + '-' + cmdr + '.jpg';
+}
+
+function screenActVictory() {
+  const line = (G && G.line) || 'paladin';
+  const cmdr = (G && G.commander) || 'heroics';
+  const act = (G && G.actVictory && G.actVictory.act) || 1;
+  const bossKey = BOSS_ORDER[act - 1];
+  const bossName = (bossKey && ENEMIES[bossKey] && ENEMIES[bossKey].name) || 'the Act boss';
+  const caption = act >= RUN.ACTS
+    ? 'The Final Act has been Conquered. ' + bossName + ' has fallen.'
+    : 'Act ' + act + ' has been Conquered. ' + bossName + ' has fallen.';
+  return `<div class="screen victory actvictory">
+    <img class="victoryart" src="${actVictoryArtSrc()}" alt="" onerror="this.onerror=null;this.src='victory/${line}-${cmdr}.jpg'">
+    <p class="victorycaption">${caption}</p>
+    <button class="btn big" data-act="actcontinue">Continue</button>
   </div>`;
 }
 
 function screenVictory() {
   const line = (G && G.line) || 'paladin';
+  const unlocked = UNLOCK_CARD[line] && META.clears[line] === 1;
   return `<div class="screen victory">
-    <img class="victoryart" src="victory/${line}.jpg" alt="">
+    <img class="victoryart" src="${victoryArtSrc()}" alt="" onerror="this.onerror=null;this.src='victory/${line}.jpg'">
     <p class="victorycaption">The Final Act has been Conquered. Your Glory Awaits.</p>
+    ${recapHTML()}
+    ${unlocked ? `<p>Next ${LINES[line].name} run starts with ${CARDS[UNLOCK_CARD[line]].name}. Hard March is now available.</p>` : ''}
     <button class="btn big" data-act="menu">Back to Main Menu</button>
   </div>`;
 }
@@ -2192,9 +2496,10 @@ function showInvPreview(token) {
 function modalHTML() {
   const m = G.modal;
   if (m === 'inventory') return inventoryHTML();
+  if (m === 'voidchoice') return voidChoiceHTML();
   let cards = [], title = '';
   if (m === 'deck') { cards = G.deck.slice(); title = 'Your Deck'; }
-  else if (G.g && m.startsWith('void')) {
+  else if (G.g && (m === 'void0' || m === 'void1')) {
     const s = +m.slice(4);
     cards = G.g.sides[s].void.slice().reverse(); title = (s === 0 ? 'Your' : 'Enemy') + ' Void';
   }
@@ -2205,9 +2510,57 @@ function modalHTML() {
   </div>`;
 }
 
+function reactHTML() {
+  const mem = (G.g && G.g.reactMem) || 0;
+  const opts = [];
+  if (mem >= 1) opts.push(`<button class="choice" data-act="react" data-kind="brace"><b>Brace</b><span>Spend 1 leftover Echo. The next hit on you is reduced by 3.</span></button>`);
+  if (mem >= 2) opts.push(`<button class="choice" data-act="react" data-kind="ward"><b>Ward</b><span>Spend 2 leftover Echoes. Become immune until your next turn.</span></button>`);
+  if (mem >= 2) opts.push(`<button class="choice" data-act="react" data-kind="draw"><b>Focus</b><span>Spend 2 leftover Echoes. Draw 1 card.</span></button>`);
+  return `<div class="modal prompt">
+    <h2>Leftover Echoes: ${mem}</h2>
+    <p>You passed with Echoes still on your side. Spend them on a reaction, or hold nothing back.</p>
+    <div class="row">${opts.join('')}<button class="choice" data-act="react" data-kind=""><b>No reaction</b><span>Keep the enemy turn moving.</span></button></div>
+  </div>`;
+}
+
+function voidChoiceHTML() {
+  const n = G.g.sides[0].void.length;
+  return `<div class="modal prompt">
+    <h2>Your Void (${n})</h2>
+    <p>Void Affection is ready. Return 1 Void card to your hand, then shuffle the rest of the Void back into your deck.</p>
+    <div class="row">
+      <button class="choice" data-act="voidactivate"><b>Activate Void Affection</b><span>Return 1 card to hand and shuffle the Void into the deck.</span></button>
+      <button class="choice" data-act="voidview"><b>View the Void</b><span>Look at the cards without using the ability.</span></button>
+    </div>
+    <button class="btn ghost" data-act="closemodal">Close</button>
+  </div>`;
+}
+
+function voidPickHTML() {
+  const cards = G.g.sides[0].void;
+  return `<div class="modal prompt voidpick">
+    <h2>Void Affection</h2>
+    <p>Choose 1 card to return to your hand. The rest of the Void will shuffle back into your deck.</p>
+    <div class="grid">${cards.map((c, i) => `<button type="button" class="voidpickcard" data-act="voidpick" data-i="${i}">${plainCardHTML(c)}</button>`).join('')}</div>
+    <button class="btn ghost" data-act="voidskip">Cancel</button>
+  </div>`;
+}
+
 function promptHTML() {
   const p = G.ui.prompt, g = G.g;
   const atk = p.attacker, pa = power(atk);
+  if (p.kind === 'sacrifice') {
+    const saved = g.sides[0].field[p.targetIdx];
+    const sName = saved ? def(saved).name : 'your champion or ally';
+    return `<div class="modal prompt">
+      <h2>${def(atk).icon} ${def(atk).name} (${pa}) attacks ${sName}!</h2>
+      <p>Heroic Sacrifice: take ${pa} damage to save ${sName}. The saved unit instantly untaps.</p>
+      <div class="row">
+        <button class="choice" data-act="sacrifice" data-yes="1"><div style="font-size:2rem">🛡️</div><b>Heroic Sacrifice</b><span>Take ${pa} damage and untap ${sName}</span></button>
+        <button class="choice" data-act="sacrifice" data-yes="0"><div style="font-size:2rem">💥</div><b>Let the attack land</b><span>${sName} fights ${def(atk).name}</span></button>
+      </div>
+    </div>`;
+  }
   const btns = p.cands.map(i => {
     const c = g.sides[0].field[i], pc = power(c);
     const result = pc > pa ? 'wins' : pc < pa ? 'loses' : 'trade';
@@ -2230,7 +2583,7 @@ const KW_HELP = {
 // A large card face. Used by both the hover preview and the inspect window.
 function bigCardHTML(id, opts) {
   opts = opts || {};
-  return cardHTML(id, { size: opts.size || 'pv', power: opts.power });
+  return cardHTML(id, { size: opts.size || 'pv', power: opts.power, up: !!opts.up });
 }
 
 // "Evolve 2 from Recruit" line shown on evolution cards
@@ -2324,7 +2677,7 @@ function inspectHTML(ins) {
   let body = '';
   if (champ) {
     const eq = champ.equips.map(e => CARDS[e.id]);
-    const eqPow = eq.reduce((n, e) => n + (e.power || 0), 0);
+    const eqPow = champ.equips.reduce((n, e) => n + equipPower(e), 0);
     const kws = [];
     [d].concat(eq).forEach(c => (c.keywords || []).forEach(k => { if (!kws.includes(k)) kws.push(k); }));
     const unit = typeLabel(d) === 'Ally' ? 'ally' : 'champion';
@@ -2332,15 +2685,15 @@ function inspectHTML(ins) {
     const state = [champ.suspended ? '💤 Suspended' : '✅ Active', champ.sick ? '🌱 Summoning sick' : ''].filter(Boolean).join(' &nbsp;·&nbsp; ');
     body = `
       <div class="istate">${owner} &nbsp;·&nbsp; ${state}</div>
-      <div class="ibig">${bigCardHTML(id, { power: power(champ), size: 'xl' })}</div>
-      <div class="ipower">Power: <b>${d.power}</b> base${eqPow ? ` + <b>${eqPow}</b> equipment` : ''}${champ.buff ? ` + <b>${champ.buff}</b> this turn` : ''} = <b class="tot">${power(champ)}</b></div>
+      <div class="ibig">${bigCardHTML(id, { power: power(champ), size: 'xl', up: !!champ.card.up })}</div>
+      <div class="ipower">Power: <b>${cardView(id, champ.card.up).power}</b> base${eqPow ? ` + <b>${eqPow}</b> equipment` : ''}${champ.buff ? ` + <b>${champ.buff}</b> this turn` : ''} = <b class="tot">${power(champ)}</b></div>
       ${kws.length ? `<div class="ikw">${kws.map(k => `<div>${KW_HELP[k]}</div>`).join('')}</div>` : ''}
       ${(champ.sources || []).length ? `<div class="istack">
         <div class="ilabel">Evolved from (stacked underneath)</div>
         <div class="irow">${champ.sources.map(s => `
           <div class="iattach src">
             <div class="ilink">▲ under ${d.name}</div>
-            ${bigCardHTML(s.id, { size: 'md' })}
+            ${bigCardHTML(s.id, { size: 'md', up: !!s.up })}
             <div class="ieffects"><div>Stage ${cap(CARDS[s.id].stage || 'card')}. Goes to the Void if this champion is destroyed.</div></div>
           </div>`).join('')}</div>
       </div>` : ''}
@@ -2349,13 +2702,13 @@ function inspectHTML(ins) {
         ${eq.length ? `<div class="irow">${champ.equips.map((e, i) => `
           <div class="iattach">
             <div class="ilink">▲ under ${d.name}</div>
-            ${bigCardHTML(e.id, { size: 'md' })}
+            ${bigCardHTML(e.id, { size: 'md', up: !!e.up })}
             <div class="ieffects">${effectLines(CARDS[e.id]).map(l => `<div>${l}</div>`).join('')}</div>
           </div>`).join('')}</div>`
           : `<div class="inone">Nothing is attached to this ${unit}.</div>`}
       </div>`;
   } else {
-    body = `<div class="ibig">${bigCardHTML(id, { size: 'xl' })}</div>
+    body = `<div class="ibig">${bigCardHTML(id, { size: 'xl', up: !!ins.up })}</div>
       ${(d.keywords || []).length ? `<div class="ikw">${d.keywords.map(k => `<div>${KW_HELP[k]}</div>`).join('')}</div>` : ''}`;
   }
   const gloss = !G && GLOSSARY;
@@ -2382,6 +2735,8 @@ document.addEventListener('mouseover', ev => {
   if (inv) { showInvPreview(inv.dataset.invpv); return; }
   const chip = ev.target.closest('.chip[data-pv]');
   if (chip) { showChipPop(chip); return; }
+  const abil = ev.target.closest('.abilbox');
+  if (abil) { showAbilityPop(abil); return; }
 });
 document.addEventListener('mouseout', ev => {
   const inv = ev.target.closest && ev.target.closest('[data-invpv]');
@@ -2390,9 +2745,13 @@ document.addEventListener('mouseout', ev => {
     hideInvPreview();
   }
   const chip = ev.target.closest && ev.target.closest('.chip[data-pv]');
-  if (!chip) return;
-  if (ev.relatedTarget && chip.contains(ev.relatedTarget)) return;
-  hideChipPop();
+  if (chip) {
+    if (!(ev.relatedTarget && chip.contains(ev.relatedTarget))) hideChipPop();
+  }
+  const abil = ev.target.closest && ev.target.closest('.abilbox');
+  if (!abil) return;
+  if (ev.relatedTarget && abil.contains(ev.relatedTarget)) return;
+  hideAbilityPop();
 });
 
 /* ---------------- Drag cards from hand onto the field ---------------- */
@@ -2581,11 +2940,48 @@ $app.addEventListener('click', ev => {
     case 'tutorial': showPick(true); break;
     case 'glossary': showGlossary(); break;
     case 'menu': showTitle(); break;
-    case 'tutochoose': startTutorial(el.dataset.line); break;
+    case 'actcontinue':
+      if (!G || !G.actVictory) break;
+      if (G.actVictory.final) {
+        G.actVictory = null;
+        G.screen = 'victory';
+      } else {
+        G.actVictory = null;
+        G.screen = 'draft';
+      }
+      render();
+      break;
+    case 'mute': if (typeof SFX !== 'undefined') SFX.toggle(); sfx('click'); render(); break;
+    case 'challenge': META.challenge = !META.challenge; saveMeta(); render(); break;
+    case 'tutochoose': showCommanderPick(el.dataset.line); break;
+    case 'choosecmdr':
+      if (TUTORIAL) startTutorial(PENDING_LINE, el.dataset.cmdr);
+      else newRun(PENDING_LINE, el.dataset.cmdr);
+      break;
+    case 'backchamp': showPick(TUTORIAL); break;
     case 'glosstab': GLOSSARY.tab = el.dataset.tab; MENU_INSPECT = null; render(); break;
     case 'coachnext': coachNext(); render(); break;
     case 'coachskip': if (G) G.coach = null; render(); break;
-    case 'choose': newRun(el.dataset.line); break;
+    case 'choose': showCommanderPick(el.dataset.line); break;
+    case 'abil':
+      if (el.dataset.abil === 'void') openVoidAffectionChoice();
+      break;
+    case 'voidactivate':
+      if (!G.ui || !voidAffectionReady(G.g, 0)) { G.modal = null; render(); break; }
+      G.modal = null;
+      G.ui.voidPick = true;
+      render();
+      break;
+    case 'voidview': G.modal = 'void0'; render(); break;
+    case 'voidpick': activateVoidAffection(+el.dataset.i); break;
+    case 'voidskip':
+      if (G.ui) G.ui.voidPick = null;
+      G.modal = voidAffectionReady(G.g, 0) ? 'voidchoice' : null;
+      render();
+      break;
+    case 'sacrifice': {
+      const p = G.ui.prompt; G.ui.prompt = null; render(); p.resolve(el.dataset.yes === '1'); break;
+    }
     case 'restart': if (confirm(G.tutorial ? 'Leave the tutorial?' : 'Abandon this run?')) showTitle(); break;
     case 'node': enterNode(+el.dataset.f, +el.dataset.i); break;
     case 'hand': clickHand(+el.dataset.i); break;
@@ -2595,7 +2991,10 @@ $app.addEventListener('click', ev => {
       if (coachOn() && coachStep().wait === 'foespeed') { FOE_FAST = true; coachAdvance('foespeed'); render(); break; }
       FOE_FAST = !FOE_FAST; render(); break;
     case 'pass': passTurn(); break;
-    case 'void': G.modal = 'void' + el.dataset.s; render(); break;
+    case 'void':
+      if (+el.dataset.s === 0 && G.commander === 'void' && voidAffectionReady(G.g, 0)) openVoidAffectionChoice();
+      else { G.modal = 'void' + el.dataset.s; render(); }
+      break;
     case 'viewdeck': G.modal = 'deck'; render(); break;
     case 'inventory': G.modal = 'inventory'; render(); break;
     case 'closeinventory': G.modal = null; render(); break;
@@ -2606,10 +3005,15 @@ $app.addEventListener('click', ev => {
     case 'block': {
       const p = G.ui.prompt; G.ui.prompt = null; render(); p.resolve(+el.dataset.i < 0 ? null : +el.dataset.i); break;
     }
+    case 'react': {
+      const r = G.ui.react; G.ui.react = null; render(); r.resolve(el.dataset.kind || null); break;
+    }
     case 'take': G.deck.push(mkInst(el.dataset.id)); G.reward = null; G.screen = 'map'; render(); break;
     case 'skip': G.reward = null; G.screen = 'map'; render(); break;
     case 'rest': G.p.life = Math.min(G.p.maxLife, G.p.life + restHealAmount()); G.screen = 'map'; render(); break;
     case 'eventpick': resolveEvent(+el.dataset.i); break;
+    case 'eventcard': resolveEventCard(+el.dataset.uid); break;
+    case 'eventcancelpick': G.event.pick = null; G.event.pending = null; render(); break;
     case 'eventleave': G.event = null; G.screen = 'map'; render(); break;
     case 'shopleave': G.shop = null; G.screen = 'map'; render(); break;
     case 'drink': usePotion(+el.dataset.i); break;
@@ -2654,6 +3058,18 @@ $app.addEventListener('click', ev => {
       if (G.deck.length <= 12) { showToast('Keep at least 12 cards'); break; }
       G.deck = G.deck.filter(c => c.uid !== +el.dataset.uid);
       G.screen = 'map'; render(); break;
+    case 'smithopen': G.screen = 'smith'; render(); break;
+    case 'smithback': G.screen = 'rest'; render(); break;
+    case 'smith': {
+      const card = G.deck.find(c => c.uid === +el.dataset.uid);
+      if (!card) break;
+      if (card.up) { showToast('That card is already upgraded'); break; }
+      card.up = true;
+      sfx('upgrade');
+      G.screen = 'map';
+      render();
+      break;
+    }
   }
 });
 
@@ -2672,7 +3088,8 @@ $app.addEventListener('contextmenu', ev => {
   if (!el) return;
   ev.preventDefault();
   const cell = el.closest('.cell[data-s]');
-  const ins = (cell && el === cell && G) ? { side: +cell.dataset.s, idx: +cell.dataset.i } : { id: el.dataset.pv.split('|')[0] };
+  const pv = (el.dataset.pv || '').split('|');
+  const ins = (cell && el === cell && G) ? { side: +cell.dataset.s, idx: +cell.dataset.i } : { id: pv[0], up: pv[1] === '1' };
   if (G) { G.inspect = ins; coachAdvance('inspect'); } else MENU_INSPECT = ins;
   render();
 });

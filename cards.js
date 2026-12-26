@@ -28,7 +28,7 @@ card('warden',  { name: 'Warden',       type: 'champion', cost: 3, power: 4, ico
                   onDestroy: (g, s) => draw(g, s, 1) });
 card('pyro',    { name: 'Pyromancer',   type: 'champion', cost: 3, power: 3, icon: '🔥', rarity: 'uncommon', text: 'On play: deal 3 damage to the enemy commander.',
                   onPlay: (g, s) => dealCommander(g, opp(s), 3) });
-card('mystic',  { name: 'Mystic',       type: 'champion', cost: 3, power: 3, icon: '🔮', rarity: 'uncommon', text: 'On play: gain 2 memory.',
+card('mystic',  { name: 'Mystic',       type: 'champion', cost: 3, power: 3, icon: '🔮', rarity: 'uncommon', text: 'On play: gain 2 Echoes.',
                   onPlay: (g, s) => gainMemory(g, s, 2) });
 card('captain', { name: 'Captain',      type: 'champion', cost: 4, power: 6, icon: '⚔️', rarity: 'common', text: '' });
 card('stoneguard',{ name: 'Stoneguard', type: 'champion', cost: 4, power: 5, icon: '🗿', rarity: 'uncommon', keywords: ['guard'], text: '' });
@@ -57,7 +57,7 @@ card('shackle', { name: 'Shackle', type: 'spell', cost: 1, icon: '⛓️', rarit
                   play: (g, s, x) => suspendChamp(g, x.target.s, x.target.i) });
 card('cry',     { name: 'Battle Cry', type: 'spell', cost: 1, icon: '📯', rarity: 'common', text: 'Your champions and allies get +2 Power this turn.',
                   play: (g, s) => { champs(g, s).forEach(x => { x.c.buff += 2; ev(g, 'buff', s, x.i, 2); }); } });
-card('rewind',  { name: 'Time Slip', type: 'spell', cost: 1, icon: '⏳', rarity: 'uncommon', text: 'Gain 3 memory.',
+card('rewind',  { name: 'Time Slip', type: 'spell', cost: 1, icon: '⏳', rarity: 'uncommon', text: 'Gain 3 Echoes.',
                   play: (g, s) => gainMemory(g, s, 3) });
 card('recall',  { name: 'Recall', type: 'spell', cost: 2, icon: '↩️', rarity: 'uncommon', text: 'Return the strongest champion or ally in your Void to your hand.',
                   play: (g, s) => recallBest(g, s) });
@@ -104,6 +104,10 @@ card('mail',    { name: 'Guardian Mail', type: 'equipment', cost: 2, power: 1, i
   text: '+1 Power. Guard. When the champion or ally is destroyed: heal your commander 3.', onDestroy: function (g, s) { heal(g, s, 3); } });
 card('sunspear',{ name: 'Sunspear', type: 'equipment', cost: 3, power: 2, icon: '🔱', rarity: 'uncommon', target: 'ownChamp', keywords: ['evasive'],
   text: '+2 Power. Evasive. On attack: deal 2 damage to the enemy commander.', onAttack: function (g, s) { dealCommander(g, opp(s), 2); } });
+
+/* ---------------- Curse ---------------- */
+card('wound', { name: 'Wound', type: 'curse', cost: 0, icon: '🩸', rarity: 'curse', curse: true,
+  text: 'Unplayable. This curse clogs your hand.' });
 
 /* ---------------- Enemy-only champions ---------------- */
 function enemyCard(id, o) { o.enemyOnly = true; o.type = 'champion'; o.rarity = 'enemy'; card(id, o); }
@@ -185,7 +189,7 @@ lineCard('mag2', 'mage', 'elite',  { name: 'Sonya - The Wandering Mage', cost: 4
   text: 'On play or evolve: draw 1 card. On attack: draw 1 card.',
   onPlay: function (g, s) { draw(g, s, 1); }, onAttack: function (g, s) { draw(g, s, 1); } });
 lineCard('mag3', 'mage', 'hero',   { name: 'Sonya - The All Knowing Archon', cost: 6, power: 7, icon: '🌌',
-  text: 'On play or evolve: draw 2, gain 2 memory, deal 6 to the enemy commander.',
+  text: 'On play or evolve: draw 2, gain 2 Echoes, deal 6 to the enemy commander.',
   onPlay: function (g, s) { draw(g, s, 2); gainMemory(g, s, 2); dealCommander(g, opp(s), 6); } });
 themeCard('mag_imp', 'mage', 'champion', { name: 'Spark Imp', cost: 2, power: 3, icon: '👿',
   text: 'On play: deal 4 damage to the enemy commander.', onPlay: function (g, s) { dealCommander(g, opp(s), 4); } });
@@ -202,9 +206,9 @@ themeCard('mag_frost', 'mage', 'spell', { name: 'Frost Nova', cost: 2, icon: '�
   text: 'Suspend all enemy champions and allies (they can be attacked and cannot block).',
   play: function (g, s) { champs(g, opp(s)).forEach(function (x) { suspendChamp(g, opp(s), x.i); }); } });
 themeCard('mag_insight', 'mage', 'spell', { name: 'Arcane Insight', cost: 2, icon: '📚',
-  text: 'Draw 2 cards. Gain 1 memory.', play: function (g, s) { draw(g, s, 2); gainMemory(g, s, 1); } });
+  text: 'Draw 2 cards. Gain 1 Echo.', play: function (g, s) { draw(g, s, 2); gainMemory(g, s, 1); } });
 themeCard('mag_time', 'mage', 'spell', { name: 'Temporal Surge', cost: 2, icon: '⌛',
-  text: 'Gain 4 memory.', play: function (g, s) { gainMemory(g, s, 4); } });
+  text: 'Gain 4 Echoes.', play: function (g, s) { gainMemory(g, s, 4); } });
 themeCard('mag_staff', 'mage', 'equipment', { name: 'Apprentice Staff', cost: 1, power: 1, icon: '🪄', target: 'ownChamp',
   text: '+1 Power. On attack: draw 1 card.', onAttack: function (g, s) { draw(g, s, 1); } });
 themeCard('mag_orb', 'mage', 'equipment', { name: 'Orb of Embers', cost: 2, power: 2, icon: '🔮', target: 'ownChamp',
@@ -221,7 +225,7 @@ lineCard('shi3', 'shinobi', 'hero',   { name: 'Reno - The Unseen Shinobi', cost:
 themeCard('shi_scout', 'shinobi', 'champion', { name: 'Shadow Scout', cost: 1, power: 2, icon: '👤', keywords: ['evasive'],
   text: 'On play: draw 1 card.', onPlay: function (g, s) { draw(g, s, 1); } });
 themeCard('shi_kunoichi', 'shinobi', 'champion', { name: 'Kunoichi', cost: 3, power: 4, icon: '🧝‍♀️', keywords: ['evasive'],
-  text: 'When it damages the commander: gain 1 memory.', onHitCommander: function (g, s) { gainMemory(g, s, 1); } });
+  text: 'When it damages the commander: gain 1 Echo.', onHitCommander: function (g, s) { gainMemory(g, s, 1); } });
 themeCard('shi_smoke', 'shinobi', 'champion', { name: 'Smoke Bomber', cost: 3, power: 4, icon: '💨', keywords: ['evasive'],
   text: 'On play: suspend the strongest enemy champion or ally.',
   onPlay: function (g, s) { var t = strongestChamp(g, opp(s)); if (t) suspendChamp(g, opp(s), t.i); } });
@@ -357,7 +361,7 @@ bossCard('b4_azhkar', 'champion', { name: 'Azhkar, the Dragon Emperor', cost: 7,
 bossCard('b4_breath', 'spell', { name: 'Dragon Breath', cost: 3, icon: '🔥', target: 'enemyChamp', aiKind: 'removal',
   valid: function (g, s, c) { return power(c) <= 6; }, text: 'Destroy an enemy champion or ally with Power 6 or less. Deal 3 damage to the enemy commander.',
   play: function (g, s, x) { destroyChamp(g, x.target.s, x.target.i); dealCommander(g, opp(s), 3); } });
-bossCard('b4_hoard', 'spell', { name: "Dragon's Hoard", cost: 2, icon: '💰', text: 'Draw 2 cards. Gain 2 memory.',
+bossCard('b4_hoard', 'spell', { name: "Dragon's Hoard", cost: 2, icon: '💰', text: 'Draw 2 cards. Gain 2 Echoes.',
   play: function (g, s) { draw(g, s, 2); gainMemory(g, s, 2); } });
 bossCard('b4_scale', 'equipment', { name: 'Dragonscale Armor', cost: 2, power: 2, icon: '🐲', target: 'ownChamp', keywords: ['guard'], text: '+2 Power. Guard.' });
 
@@ -376,3 +380,30 @@ var ENCOUNTERS = {
   elite: ['ogre', 'lich'],
 };
 var BOSS_ORDER = ['troll', 'witch', 'lichking', 'dragon'];   // one per act
+
+var BOSS_ABILITIES = {
+  troll: {
+    id: 'feast',
+    ability: "King's Feast",
+    banner: 'Gorbash heals 2',
+    text: "Whenever one of Gorbash's champions or allies is destroyed, he heals 2.",
+  },
+  witch: {
+    id: 'rootbound',
+    ability: 'Rootbound',
+    banner: 'Suspended until the end of your next turn',
+    text: 'Once on your turn, when you play a champion or ally, Sylvara suspends it until the end of your next turn.',
+  },
+  lichking: {
+    id: 'phylactery',
+    ability: 'Phylactery',
+    banner: 'Mordrath returns with 40 life',
+    text: 'The first time Mordrath would fall, he returns at 40 life and shuffles his Void into his deck.',
+  },
+  dragon: {
+    id: 'decree',
+    ability: 'Imperial Decree',
+    banner: 'Azhkar deals 3 damage',
+    text: 'Once on his turn, Azhkar may spend 2 Echoes to deal 3 damage to you.',
+  },
+};

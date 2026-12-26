@@ -10,12 +10,13 @@ Open `index.html` in a modern browser (Chrome, Edge or Firefox). No install or b
 ## How to play
 
 - Pick a starter line (Paladin, Mage or Shinobi). It adds a Rookie, Elite and Hero champion plus themed cards to your deck.
-- Every card costs **memory**. Spend past 0 and the turn passes to your opponent.
+- Then pick a commander. Commander of the Void has **Void Affection**, Commander of Heroics has **Heroic Sacrifice**, and Commander of Echoes has **Echo Retention**. Hover the ability box on your commander to reread it. When Void Affection is ready, click your Void to activate it or view the Void.
+- Every card costs **Echoes**. Spend past 0 and the turn passes to your opponent.
 - Click a card to select it, click it again to play it. Equipment and targeted spells need a target.
 - **Evolve:** play an Elite onto your Rookie (or a Hero onto your Elite) for a discounted cost.
 - Click one of your champions, then "Attack", then pick a target. New champions have summoning sickness.
 - Press **E** to pass the turn. Hover a card to read it, right-click to inspect it.
-- Campfires let you Rest, Recruit (pick 2 of 5 cards) or Purge. Each act ends with a boss.
+- Campfires let you Rest, Recruit (pick 2 of 5 cards) or Purge. Each act ends with a boss. Bosses have a unique ability shown under their portrait; a banner announces it when it activates.
 
 ## Files
 

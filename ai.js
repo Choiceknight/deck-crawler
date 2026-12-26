@@ -110,6 +110,9 @@ AI.hint.mag_cataclysm = burnHint(16, 1);
 AI.hint.shi_fan = burnHint(6);
 AI.hint.shi_mist = function (g, s) { var r = wardHint(0)(g, s); var extra = rallyHint(function (c) { return hasKw(c, 'evasive'); }, 1.5)(g, s); return { score: r.score + extra.score }; };
 AI.hint.shi_eclipse = burnHint(10);
+AI.hint.pal_smitewave = burnHint(5, 0.4);
+AI.hint.mag_still = function (g, s) { var r = freezeHint(g, s); return { score: r.score + 0.8 }; };
+AI.hint.wound = function () { return { score: 0 }; };
 
 function bestEnemyTarget(g, s, targets, maxPower) {
   var best = null;
@@ -130,6 +133,14 @@ AI.targeted = function (g, s, id, d, targets) {
     // themed / boss removal spells: valid() already limits the targets, so just hit the strongest one
     var rb = bestEnemyTarget(g, s, targets, null);
     return rb && rb.p >= 2 ? { score: rb.p + 1, target: rb.t } : { score: 0 };
+  }
+  if (id === 'mag_lock' || id === 'shi_mark') {
+    var mine2 = champs(g, s).filter(function (x) { return !x.c.suspended && !x.c.sick; });
+    var bt2 = bestEnemyTarget(g, s, targets, null);
+    if (!bt2) return { score: 0 };
+    if (id === 'shi_mark' && g.sides[bt2.t.s].field[bt2.t.i].suspended) return { score: bt2.p + 3, target: bt2.t };
+    if (!mine2.length && id === 'mag_lock') return { score: 1.2, target: bt2.t };
+    return { score: 2 + bt2.p * 0.4, target: bt2.t };
   }
   if (id === 'shackle') {
     var mine = champs(g, s).filter(function (x) { return !x.c.suspended && !x.c.sick; });
@@ -154,7 +165,7 @@ AI.targeted = function (g, s, id, d, targets) {
 };
 
 AI.scorePlay = function (g, s, hi) {
-  var me = g.sides[s], inst = me.hand[hi], d = CARDS[inst.id];
+  var me = g.sides[s], inst = me.hand[hi], d = cardView(inst.id, inst.up);
   if (!canPlay(g, s, hi).ok) return null;
   var targets = targetsFor(g, s, d);
   if (d.type === 'champion') {
@@ -198,7 +209,7 @@ AI.scorePlay = function (g, s, hi) {
 // Evolving a champion: {score, slot} or null. Costs evolveCost, so it is usually much cheaper than a normal play.
 AI.scoreEvolve = function (g, s, hi) {
   if (g.over || g.turn !== s) return null;
-  var d = CARDS[g.sides[s].hand[hi].id];
+  var instE = g.sides[s].hand[hi], d = cardView(instE.id, instE.up);
   var slots = evolveTargets(g, s, hi);
   if (!slots.length) return null;
   var best = null;
@@ -217,7 +228,7 @@ AI.scoreEvolve = function (g, s, hi) {
 AI.options = function (g, s) {
   var out = [];
   g.sides[s].hand.forEach(function (inst, hi) {
-    var d = CARDS[inst.id];
+    var d = cardView(inst.id, inst.up);
     var r = AI.scorePlay(g, s, hi);
     if (r) out.push({ type: 'play', hi: hi, cost: d.cost, score: r.score, target: r.target });
     var e = AI.scoreEvolve(g, s, hi);
@@ -268,6 +279,11 @@ AI.next = function (g, s) {
   var mem = memOf(g, s);
   var opts = AI.options(g, s);
 
+  // Lethal Imperial Decree comes before other plays.
+  if (typeof canImperialDecree === 'function' && canImperialDecree(g, s) && g.sides[opp(s)].life <= 3) {
+    return { type: 'decree' };
+  }
+
   // 1. spend memory on plays/evolutions that fit
   var bestPlay = null;
   opts.forEach(function (o) {
@@ -284,6 +300,9 @@ AI.next = function (g, s) {
     if (a.score > 1 && (!bestAtk || a.score > bestAtk.score)) bestAtk = { ci: ci, score: a.score, target: a.target };
   });
   if (bestAtk) return { type: 'attack', ci: bestAtk.ci, target: bestAtk.target };
+
+  // Boss decree: spend leftover Echoes on direct damage before passing.
+  if (typeof canImperialDecree === 'function' && canImperialDecree(g, s)) return { type: 'decree' };
 
   // 3. an overspend play ends the turn; prefer it when it hands the opponent less than a pass would
   var bestOver = null;

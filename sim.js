@@ -20,6 +20,7 @@ function runGame(playerCfg, enemyCfg) {
       if (a.target.kind === 'commander') blk = AI.chooseBlock(g, 1 - s, g.sides[s].field[a.ci]);
       attack(g, s, a.ci, a.target, blk);
     }
+    else if (a.type === 'decree') { if (!useImperialDecree(g, s)) pass(g, s); }
     g.events = [];
   }
   return g;
@@ -27,7 +28,8 @@ function runGame(playerCfg, enemyCfg) {
 
 function enemyCfg(key, scale) {
   const e = ENEMIES[key], life = Math.round(e.life * (scale || 1));
-  return { name: e.name, icon: e.icon, life, maxLife: life, aggr: e.aggr, deck: e.deck.map(mkInst) };
+  const ab = typeof BOSS_ABILITIES !== 'undefined' ? BOSS_ABILITIES[key] : null;
+  return { name: e.name, icon: e.icon, life, maxLife: life, aggr: e.aggr, deck: e.deck.map(mkInst), bossAbility: ab ? ab.id : null };
 }
 function playerCfg(deckIds, life, maxLife) {
   return { name: 'You', icon: '🧙', life: life || 50, maxLife: maxLife || 50, aggr: 1.0, deck: deckIds.map(mkInst) };

@@ -4,7 +4,7 @@
    Extra cards for the champion chosen at the start of a run.
    These are not in the starting deck. They can appear in shops
    and in act-boss rewards, mixed with the generic obtainable pool.
-   Art lives in linecards/<id>.jpg.
+   Art lives in linecards/<id>.jpg. Newer beta cards use betaartwork/<id>.jpg.
    ========================================================= */
 
 function lineRewardCard(id, line, type, o) {
@@ -54,6 +54,17 @@ lineRewardCard('pal_sunmail', 'paladin', 'equipment', { name: 'Sunmail Plate', c
 lineRewardCard('pal_reliquary', 'paladin', 'equipment', { name: 'Saint\'s Reliquary', cost: 4, power: 2, icon: '🏺', target: 'ownChamp',
   text: '+2 Power. When the champion or ally is destroyed: heal your commander 6.',
   onDestroy: function (g, s) { heal(g, s, 6); } });
+lineRewardCard('pal_zealot', 'paladin', 'champion', { name: 'Zealous Blade', cost: 3, power: 4, icon: '🗡️',
+  text: 'On attack: deal 3 damage to the enemy commander.', onAttack: function (g, s) { dealCommander(g, opp(s), 3); } });
+lineRewardCard('pal_smitewave', 'paladin', 'spell', { name: 'Searing Verdict', cost: 2, icon: '🔥',
+  text: 'Deal 5 damage to the enemy commander. Heal your commander 2.',
+  play: function (g, s) { dealCommander(g, opp(s), 5); heal(g, s, 2); } });
+lineRewardCard('pal_brand', 'paladin', 'equipment', { name: 'Brand of Dawn', cost: 2, power: 2, icon: '🌅', target: 'ownChamp',
+  text: '+2 Power. On attack: deal 2 damage to the enemy commander.',
+  onAttack: function (g, s) { dealCommander(g, opp(s), 2); } });
+lineRewardCard('pal_martyr', 'paladin', 'champion', { name: 'Martyr Guard', cost: 2, power: 3, icon: '🕯️', keywords: ['guard'],
+  text: 'When destroyed: deal 4 damage to the enemy commander.',
+  onDestroy: function (g, s) { dealCommander(g, opp(s), 4); } });
 
 /* ===== Mage: Sonya. Burn, cards, and memory. ===== */
 lineRewardCard('mag_spark', 'mage', 'spell', { name: 'Spark Bolt', cost: 1, icon: '✨',
@@ -61,15 +72,15 @@ lineRewardCard('mag_spark', 'mage', 'spell', { name: 'Spark Bolt', cost: 1, icon
 lineRewardCard('mag_scribe', 'mage', 'champion', { name: 'Rune Scribe', cost: 2, power: 3, icon: '🖋️',
   text: 'On play: draw 1 card.', onPlay: function (g, s) { draw(g, s, 1); } });
 lineRewardCard('mag_crystal', 'mage', 'champion', { name: 'Mana Crystal', cost: 2, power: 2, icon: '💎',
-  text: 'On play: gain 2 memory.', onPlay: function (g, s) { gainMemory(g, s, 2); } });
+  text: 'On play: gain 2 Echoes.', onPlay: function (g, s) { gainMemory(g, s, 2); } });
 lineRewardCard('mag_hexer', 'mage', 'champion', { name: 'Hex Weaver', cost: 3, power: 3, icon: '🧙',
   text: 'On play: deal 3 damage to the enemy commander.', onPlay: function (g, s) { dealCommander(g, opp(s), 3); } });
 lineRewardCard('mag_warden', 'mage', 'champion', { name: 'Glyph Warden', cost: 4, power: 5, icon: '📘', keywords: ['guard'],
   text: 'On play: draw 1 card.', onPlay: function (g, s) { draw(g, s, 1); } });
 lineRewardCard('mag_rift', 'mage', 'champion', { name: 'Rift Adept', cost: 5, power: 5, icon: '🌀', keywords: ['evasive'],
-  text: 'On play: gain 2 memory. Draw 1 card.', onPlay: function (g, s) { gainMemory(g, s, 2); draw(g, s, 1); } });
+  text: 'On play: gain 2 Echoes. Draw 1 card.', onPlay: function (g, s) { gainMemory(g, s, 2); draw(g, s, 1); } });
 lineRewardCard('mag_sage', 'mage', 'champion', { name: 'Star Sage', cost: 6, power: 6, icon: '🌟',
-  text: 'On play: draw 2 cards. Gain 2 memory.', onPlay: function (g, s) { draw(g, s, 2); gainMemory(g, s, 2); } });
+  text: 'On play: draw 2 cards. Gain 2 Echoes.', onPlay: function (g, s) { draw(g, s, 2); gainMemory(g, s, 2); } });
 lineRewardCard('mag_archon', 'mage', 'champion', { name: 'Void Archon', cost: 7, power: 8, icon: '🌌',
   text: 'On play: deal 6 damage to the enemy commander. Draw 2 cards.',
   onPlay: function (g, s) { dealCommander(g, opp(s), 6); draw(g, s, 2); } });
@@ -77,7 +88,7 @@ lineRewardCard('mag_cataclysm', 'mage', 'spell', { name: 'Astral Cataclysm', cos
   text: 'Deal 16 damage to the enemy commander. Draw 2 cards.',
   play: function (g, s) { dealCommander(g, opp(s), 16); draw(g, s, 2); } });
 lineRewardCard('mag_channel', 'mage', 'spell', { name: 'Channel Leyline', cost: 2, icon: '🔷',
-  text: 'Gain 3 memory. Draw 1 card.', play: function (g, s) { gainMemory(g, s, 3); draw(g, s, 1); } });
+  text: 'Gain 3 Echoes. Draw 1 card.', play: function (g, s) { gainMemory(g, s, 3); draw(g, s, 1); } });
 lineRewardCard('mag_bind', 'mage', 'spell', { name: 'Binding Sigil', cost: 3, icon: '🔯', target: 'enemyChamp', aiKind: 'removal',
   valid: function (g, s, c) { return power(c) <= 6; }, text: 'Destroy an enemy champion or ally with Power 6 or less.',
   play: function (g, s, x) { destroyChamp(g, x.target.s, x.target.i); } });
@@ -91,6 +102,19 @@ lineRewardCard('mag_prism', 'mage', 'equipment', { name: 'Ember Prism', cost: 3,
 lineRewardCard('mag_nova', 'mage', 'spell', { name: 'Frostfire Nova', cost: 4, icon: '❄️',
   text: 'Suspend all enemy champions and allies. Deal 3 damage to the enemy commander.',
   play: function (g, s) { champs(g, opp(s)).forEach(function (x) { suspendChamp(g, opp(s), x.i); }); dealCommander(g, opp(s), 3); } });
+lineRewardCard('mag_lock', 'mage', 'spell', { name: 'Ice Lock', cost: 1, icon: '🔒', target: 'enemyChamp',
+  valid: function (g, s, c) { return !c.suspended; },
+  text: 'Suspend an enemy champion or ally. Draw 1 card.',
+  play: function (g, s, x) { suspendChamp(g, x.target.s, x.target.i); draw(g, s, 1); } });
+lineRewardCard('mag_glacier', 'mage', 'champion', { name: 'Glacier Warden', cost: 3, power: 4, icon: '🧊', keywords: ['guard'],
+  text: 'On play: suspend the weakest enemy champion or ally.',
+  onPlay: function (g, s) { var w = weakestChamp(g, opp(s)); if (w) suspendChamp(g, opp(s), w.i); } });
+lineRewardCard('mag_still', 'mage', 'spell', { name: 'Stillness', cost: 3, icon: '🌫️',
+  text: 'Suspend all enemy champions and allies. Draw 1 card.',
+  play: function (g, s) { champs(g, opp(s)).forEach(function (x) { suspendChamp(g, opp(s), x.i); }); draw(g, s, 1); } });
+lineRewardCard('mag_mirror', 'mage', 'champion', { name: 'Mirror Adept', cost: 2, power: 2, icon: '🪞',
+  text: 'On play: gain 1 Echo. Draw 1 card.',
+  onPlay: function (g, s) { gainMemory(g, s, 1); draw(g, s, 1); } });
 
 /* ===== Shinobi: Reno. Evasive strikers and burst damage. ===== */
 lineRewardCard('shi_initiate', 'shinobi', 'champion', { name: 'Night Initiate', cost: 1, power: 2, icon: '🌑', keywords: ['evasive'],
@@ -134,3 +158,26 @@ lineRewardCard('shi_lotus', 'shinobi', 'equipment', { name: 'Lotus Wraps', cost:
 lineRewardCard('shi_chain', 'shinobi', 'equipment', { name: 'Chain Sickle', cost: 2, power: 2, icon: '⛓️', target: 'ownChamp',
   text: '+2 Power. When it damages the commander: deal 2 more damage.',
   onHitCommander: function (g, s) { dealCommander(g, opp(s), 2); } });
+lineRewardCard('shi_execute', 'shinobi', 'spell', { name: 'Execute', cost: 2, icon: '🗡️', target: 'enemyChamp', aiKind: 'removal',
+  valid: function (g, s, c) { return !!c.suspended; },
+  text: 'Destroy a suspended enemy champion or ally.',
+  play: function (g, s, x) { destroyChamp(g, x.target.s, x.target.i); } });
+lineRewardCard('shi_hunter', 'shinobi', 'champion', { name: 'Night Hunter', cost: 3, power: 4, icon: '🏹', keywords: ['evasive'],
+  text: 'On play: destroy a suspended enemy champion or ally with Power 4 or less.',
+  onPlay: function (g, s) {
+    var best = null;
+    champs(g, opp(s)).forEach(function (x) {
+      if (x.c.suspended && power(x.c) <= 4 && (!best || power(x.c) > power(best.c))) best = x;
+    });
+    if (best) destroyChamp(g, opp(s), best.i);
+  } });
+lineRewardCard('shi_mark', 'shinobi', 'spell', { name: 'Death Mark', cost: 1, icon: '🎯', target: 'enemyChamp',
+  text: 'Suspend an enemy champion or ally. If it was already suspended, destroy it instead.',
+  play: function (g, s, x) {
+    var c = g.sides[x.target.s].field[x.target.i];
+    if (c && c.suspended) destroyChamp(g, x.target.s, x.target.i);
+    else suspendChamp(g, x.target.s, x.target.i);
+  } });
+lineRewardCard('shi_wire', 'shinobi', 'equipment', { name: 'Tripwire', cost: 2, power: 1, icon: '🪢', target: 'ownChamp',
+  text: '+1 Power. On attack: suspend the strongest enemy champion or ally.',
+  onAttack: function (g, s) { var t = strongestChamp(g, opp(s)); if (t) suspendChamp(g, opp(s), t.i); } });

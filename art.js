@@ -401,8 +401,15 @@ function uniquify(svg) {
   return svg.replace(/id="(sky\d+)"/g, 'id="$1_' + n + '"').replace(/url\(#(sky\d+)\)/g, 'url(#$1_' + n + ')');
 }
 
+var BETA_ART = {
+  wound: 1, pal_zealot: 1, pal_smitewave: 1, pal_brand: 1, pal_martyr: 1,
+  mag_lock: 1, mag_glacier: 1, mag_still: 1, mag_mirror: 1,
+  shi_execute: 1, shi_hunter: 1, shi_mark: 1, shi_wire: 1
+};
+
 function cardArtSrc(id) {
   var d = CARDS[id];
+  if (BETA_ART[id]) return 'betaartwork/' + id + '.jpg';
   if (d && d.lineReward) return 'linecards/' + id + '.jpg';
   return 'art/' + id + '.jpg';
 }
@@ -413,6 +420,20 @@ function cardArtSVG(id) {
 
 function portraitSVG(key) {
   return `<img class="illust" src="art/p-${key}.jpg" alt="" data-kind="p" data-id="${key}" onerror="artImgFallback(this)">`;
+}
+
+function commanderArtSrc(id) {
+  var c = typeof COMMANDERS !== 'undefined' && COMMANDERS[id];
+  return c ? c.art : 'art/p-you.jpg';
+}
+
+function commanderFaceSrc(id) {
+  var c = typeof COMMANDERS !== 'undefined' && COMMANDERS[id];
+  return c && c.face ? c.face : commanderArtSrc(id);
+}
+
+function commanderPortraitSVG(id) {
+  return `<img class="illust" src="${commanderFaceSrc(id)}" alt="" data-kind="p" data-id="you" onerror="artImgFallback(this)">`;
 }
 
 function artImgFallback(img) {

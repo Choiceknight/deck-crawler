@@ -2,9 +2,9 @@
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
-const types = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp' };
+const types = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.wav': 'audio/wav', '.ogg': 'audio/ogg' };
 http.createServer((req, res) => {
-  const url = req.url.split('?')[0];
+  const url = decodeURIComponent(req.url.split('?')[0]);
   const file = path.join(__dirname, url === '/' ? 'index.html' : url);
   fs.readFile(file, (err, data) => {
     if (err) { res.writeHead(404); res.end('Not found'); return; }
