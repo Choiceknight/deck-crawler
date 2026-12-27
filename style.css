@@ -59,10 +59,21 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .topbar .sp { flex: 1; }
 .topbar .link { background: none; border: none; color: var(--dim); text-decoration: underline; padding: 0; }
 .topbar .link:hover { color: var(--text); }
+.soundbtn.on { color: var(--green); }
+.soundbtn.off { color: var(--red); }
+.topbar .soundbtn {
+  text-decoration: none; border: 1px solid var(--line); border-radius: 999px;
+  padding: 3px 10px; font-weight: 700;
+}
+.topbar .soundbtn.on { border-color: #2f7a58; background: rgba(76,195,138,.12); }
+.topbar .soundbtn.off { border-color: #8a3034; background: rgba(229,72,77,.12); }
+.screen.menu .soundbtn.on { border-color: #2f7a58; color: #b7f0d2; }
+.screen.menu .soundbtn.off { border-color: #8a3034; color: #ffb3b6; }
 
 /* Screens */
 .screen { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 20px; text-align: center; overflow: auto; }
 .screen h1 { font-size: 3rem; margin: 0; letter-spacing: .08em; color: var(--gold); text-shadow: 0 0 24px rgba(242,193,78,.4); }
+.screen h1.defeat { color: var(--red); text-shadow: 0 0 24px rgba(229,72,77,.45); }
 .screen h2 { margin: 0; font-size: 1.8rem; }
 .screen p { margin: 0; max-width: 540px; color: var(--dim); line-height: 1.5; }
 .row { display: flex; gap: 18px; flex-wrap: wrap; justify-content: center; }
@@ -605,6 +616,16 @@ body.carddrag .hand .hc:hover { transform: none; }
 /* Modal / prompts */
 .modal { position: fixed; inset: 0; background: rgba(5,3,10,.88); z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 30px; gap: 16px; overflow: auto; text-align: center; }
 .modal p { color: var(--dim); margin: 0; }
+.modal.soundpop { z-index: 70; background: rgba(5,3,10,.72); }
+.soundbox {
+  width: min(360px, 92vw); background: var(--panel); border: 1px solid var(--line);
+  border-radius: 14px; padding: 22px 22px 18px; display: flex; flex-direction: column; gap: 14px;
+  box-shadow: 0 16px 40px rgba(0,0,0,.45);
+}
+.soundbox h2 { margin: 0; }
+.soundstate { font-weight: 700; }
+.soundslider { display: flex; flex-direction: column; gap: 8px; color: var(--text); font-weight: 600; }
+.soundslider input[type="range"] { width: 100%; accent-color: var(--gold); cursor: pointer; }
 .toast { position: fixed; top: 60px; left: 50%; transform: translateX(-50%); background: #000d; padding: 8px 18px; border-radius: 8px; z-index: 60; animation: fade 1.5s forwards; border: 1px solid var(--line); }
 @keyframes fade { 70% { opacity: 1; } to { opacity: 0; } }
 .choice { background: var(--panel); border: 2px solid var(--line); border-radius: 12px; padding: 20px; width: 210px; display: flex; flex-direction: column; gap: 8px; align-items: center; }
@@ -785,6 +806,82 @@ body.carddrag .hand .hc:hover { transform: none; }
   background: linear-gradient(to bottom, rgba(8,6,16,0) 0%, rgba(8,6,16,0) 48%, rgba(8,6,16,.62) 74%, rgba(8,6,16,.88) 100%);
 }
 .screen.victory > * { position: relative; z-index: 1; }
+
+/* ===== Final victory walk ===== */
+.screen.finalvictory {
+  justify-content: flex-end;
+}
+.screen.finalvictory .victoryvideo {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  object-fit: cover; object-position: center 38%; z-index: 0; background: #0c0a14;
+}
+.screen.finalvictory .victorygold {
+  position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  background:
+    radial-gradient(ellipse at 50% 36%, rgba(255, 226, 140, 0) 0%, rgba(255, 214, 110, 0) 42%, rgba(242, 193, 78, 0) 100%);
+  transition: background 1.1s ease, opacity 1.1s ease;
+}
+.screen.finalvictory.settled .victorygold {
+  background:
+    radial-gradient(ellipse at 50% 34%, rgba(255, 236, 170, .42) 0%, rgba(255, 206, 96, .22) 28%, rgba(242, 193, 78, .10) 52%, rgba(120, 72, 16, .18) 100%);
+}
+.screen.finalvictory .victoryafter {
+  position: relative; z-index: 2;
+  display: flex; flex-direction: column; align-items: center; gap: 16px;
+  opacity: 0; pointer-events: none;
+  transition: opacity .8s ease .2s;
+}
+.screen.finalvictory.settled .victoryafter {
+  opacity: 1; pointer-events: auto;
+}
+.screen.finalvictory .victoryafter p,
+.screen.finalvictory .recap,
+.screen.finalvictory .recap p {
+  color: #fff4d2;
+  text-shadow: 0 2px 14px rgba(40, 22, 0, .85);
+}
+
+/* ===== Commander defeat animation ===== */
+.screen.defeatscene {
+  position: relative; overflow: auto; background: #080610;
+  padding: 28px 20px 40px; gap: 16px; justify-content: flex-end;
+}
+.screen.defeatscene .defeatvideo {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  object-fit: cover; z-index: 0; background: #080610;
+  transition: filter .85s ease;
+}
+.screen.defeatscene.settled .defeatvideo {
+  filter: grayscale(1) brightness(.7);
+}
+.screen.defeatscene .defeatveil {
+  position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  background: rgba(8,6,16,0);
+  transition: background .85s ease;
+}
+.screen.defeatscene.settled .defeatveil {
+  background: linear-gradient(to bottom, rgba(8,6,16,.18) 0%, rgba(8,6,16,.28) 52%, rgba(8,6,16,.78) 78%, rgba(8,6,16,.92) 100%);
+}
+.screen.defeatscene h1.defeat {
+  position: relative; z-index: 2; opacity: 0;
+  transition: opacity .9s ease;
+}
+.screen.defeatscene.settled h1.defeat { opacity: 1; }
+.screen.defeatscene .defeatafter {
+  position: relative; z-index: 2;
+  display: flex; flex-direction: column; align-items: center; gap: 16px;
+  opacity: 0; pointer-events: none;
+  transition: opacity .7s ease .3s;
+}
+.screen.defeatscene.settled .defeatafter {
+  opacity: 1; pointer-events: auto;
+}
+.screen.defeatscene .defeatafter p,
+.screen.defeatscene .recap,
+.screen.defeatscene .recap p {
+  color: #ece6f7;
+  text-shadow: 0 2px 12px rgba(0,0,0,.9);
+}
 .victorycaption {
   max-width: 720px; margin: 0;
   font-size: clamp(1.15rem, 2.6vw, 1.7rem); font-weight: 700; line-height: 1.35;
@@ -796,6 +893,7 @@ body.carddrag .hand .hc:hover { transform: none; }
 .screen.glossary { justify-content: flex-start; align-items: stretch; text-align: left; gap: 10px; padding: 16px 18px 24px; }
 .glosshead { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .glosshead h2 { margin: 0; }
+.glossheadactions { display: flex; align-items: center; gap: 8px; }
 .glosssearch {
   width: min(420px, 100%); padding: 9px 12px; border-radius: 8px;
   border: 1px solid var(--line); background: var(--panel); color: var(--text); font: inherit;

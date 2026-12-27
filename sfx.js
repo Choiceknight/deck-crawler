@@ -3,8 +3,12 @@
 /* Procedural sound effects. No audio files: Web Audio oscillators and noise.
    Each cue uses its own pitch, texture, and length so actions stay easy to tell apart. */
 var SFX = (function () {
-  var ctx = null, master = null, muted = false;
+  var ctx = null, master = null, muted = false, volume = 1;
   try { muted = localStorage.getItem('qfg-mute') === '1'; } catch (e) {}
+  try {
+    var storedVol = parseFloat(localStorage.getItem('qfg-volume'));
+    if (isFinite(storedVol)) volume = Math.max(0, Math.min(1, storedVol));
+  } catch (e) {}
 
   function ensure() {
     if (ctx) return ctx;
@@ -12,7 +16,7 @@ var SFX = (function () {
     if (!AC) return null;
     ctx = new AC();
     master = ctx.createGain();
-    master.gain.value = muted ? 0 : 0.28;
+    master.gain.value = outputGain();
     master.connect(ctx.destination);
     return ctx;
   }
@@ -165,10 +169,21 @@ var SFX = (function () {
     }
   }
 
+  function outputGain() {
+    return muted || volume <= 0 ? 0 : 0.28 * volume;
+  }
+
   function setMuted(v) {
     muted = !!v;
     try { localStorage.setItem('qfg-mute', muted ? '1' : '0'); } catch (e) {}
-    if (master) master.gain.value = muted ? 0 : 0.28;
+    if (master) master.gain.value = outputGain();
+  }
+
+  function setVolume(v) {
+    volume = Math.max(0, Math.min(1, Number(v) || 0));
+    try { localStorage.setItem('qfg-volume', String(volume)); } catch (e) {}
+    if (volume > 0 && muted) setMuted(false);
+    else if (master) master.gain.value = outputGain();
   }
 
   document.addEventListener('pointerdown', unlock, { once: false });
@@ -177,7 +192,10 @@ var SFX = (function () {
   return {
     play: play,
     unlock: unlock,
-    muted: function () { return muted; },
+    muted: function () { return muted || volume <= 0; },
+    volume: function () { return volume; },
+    setVolume: setVolume,
+    setMuted: setMuted,
     toggle: function () { setMuted(!muted); return muted; },
   };
 })();

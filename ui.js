@@ -28,7 +28,45 @@ function loadMeta() {
 function saveMeta() { try { localStorage.setItem(META_KEY, JSON.stringify(META)); } catch (e) {} }
 let META = loadMeta();
 function sfx(name) { if (typeof SFX !== 'undefined') SFX.play(name); }
-function muteLabel() { return (typeof SFX !== 'undefined' && SFX.muted()) ? 'Sound off' : 'Sound on'; }
+let SOUND_OPEN = false;
+function soundIsOn() { return typeof SFX !== 'undefined' && !SFX.muted() && SFX.volume() > 0; }
+function muteLabel() { return soundIsOn() ? 'Sound: On' : 'Sound: Off'; }
+function soundButtonHTML(kind) {
+  const on = soundIsOn();
+  return `<button class="${kind} soundbtn ${on ? 'on' : 'off'}" data-act="mute" aria-pressed="${on ? 'true' : 'false'}" title="${on ? 'Sound is on' : 'Sound is off'}">${muteLabel()}</button>`;
+}
+function soundPopupHTML() {
+  if (!SOUND_OPEN || typeof SFX === 'undefined') return '';
+  const vol = Math.round(SFX.volume() * 100);
+  const on = soundIsOn();
+  return `<div class="modal soundpop" data-act="closesound">
+    <div class="soundbox">
+      <h2>Sound</h2>
+      <p class="soundstate" id="soundstate">${on ? 'Sound is on' : 'Sound is off'}</p>
+      <label class="soundslider">Volume <b id="soundvolabel">${vol}%</b>
+        <input id="soundvol" type="range" min="0" max="100" step="1" value="${vol}">
+      </label>
+      <button class="btn" data-act="togglemute">${on ? 'Turn sound off' : 'Turn sound on'}</button>
+      <button class="btn ghost" data-act="closesound">Close</button>
+    </div>
+  </div>`;
+}
+function syncSoundUI() {
+  const on = soundIsOn();
+  document.querySelectorAll('.soundbtn').forEach(btn => {
+    btn.textContent = muteLabel();
+    btn.classList.toggle('on', on);
+    btn.classList.toggle('off', !on);
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    btn.title = on ? 'Sound is on' : 'Sound is off';
+  });
+  const state = document.getElementById('soundstate');
+  if (state) state.textContent = on ? 'Sound is on' : 'Sound is off';
+  const toggle = document.querySelector('.soundbox [data-act="togglemute"]');
+  if (toggle) toggle.textContent = on ? 'Turn sound off' : 'Turn sound on';
+  const label = document.getElementById('soundvolabel');
+  if (label && typeof SFX !== 'undefined') label.textContent = Math.round(SFX.volume() * 100) + '%';
+}
 
 /* ---------------- Run ---------------- */
 let PICKING = false;      // true while choosing a starter champion line (no run exists yet)
@@ -38,7 +76,7 @@ let TUTORIAL = false;     // the pick leads to a single practice battle instead 
 let GLOSSARY = null;      // { tab, q } while the card glossary is open
 let MENU_INSPECT = null;  // right-click inspect outside a run (glossary)
 
-function showTitle() { G = null; PICKING = false; PICKING_CMDR = false; PENDING_LINE = null; TUTORIAL = false; GLOSSARY = null; MENU_INSPECT = null; render(); }
+function showTitle() { G = null; PICKING = false; PICKING_CMDR = false; PENDING_LINE = null; TUTORIAL = false; GLOSSARY = null; MENU_INSPECT = null; SOUND_OPEN = false; render(); }
 function showPick(tutorial) { G = null; PICKING = true; PICKING_CMDR = false; PENDING_LINE = null; TUTORIAL = !!tutorial; GLOSSARY = null; MENU_INSPECT = null; render(); }
 function showCommanderPick(lineKey) { G = null; PICKING = false; PICKING_CMDR = true; PENDING_LINE = lineKey; GLOSSARY = null; MENU_INSPECT = null; render(); }
 function showGlossary() { G = null; PICKING = false; PICKING_CMDR = false; PENDING_LINE = null; GLOSSARY = { tab: 'all', q: '' }; MENU_INSPECT = null; render(); }
@@ -298,6 +336,11 @@ const isLineCard = inst => CARDS[inst.id].line === G.line;
 const NODE_ICON = { fight: '⚔️', elite: '👹', rest: '🔥', event: '❓', shop: '🛒', boss: '🐉' };
 const NODE_NAME = { fight: 'Fight', elite: 'Elite fight', rest: 'Campfire', event: 'Event', shop: 'Shop' };
 const ACT_NAMES = ['Act I · The Troll Mountains', 'Act II · The Whispering Wood', 'Act III · The Crypt of Kings', 'Act IV · The Dragon\'s Peak'];
+function currentActIndex() {
+  if (!G || G.tutorial) return 0;
+  if (G.screen === 'map') return actOf(Math.min(G.floor, RUN.FLOORS - 1));
+  return actOf(Math.max(0, (G.floor || 1) - 1));
+}
 function nodeIcon(n) { return n.type === 'boss' ? ENEMIES[n.boss].icon : NODE_ICON[n.type]; }
 function nodeTitle(n) { return n.type === 'boss' ? 'BOSS: ' + ENEMIES[n.boss].name : NODE_NAME[n.type]; }
 function reachable(f, i) {
@@ -1661,7 +1704,7 @@ function topbar() {
     ${G.commander && COMMANDERS[G.commander] ? `<div class="stat" title="${COMMANDERS[G.commander].ability}">${COMMANDERS[G.commander].icon} ${COMMANDERS[G.commander].name}</div>` : ''}
     ${trinketBarHTML()}
     <div class="sp"></div>
-    <button class="link" data-act="mute">${muteLabel()}</button>
+    ${soundButtonHTML('link')}
     <button class="link" data-act="viewdeck">View deck</button>
     <button class="link" data-act="restart">Restart</button>
   </div>`;
@@ -1885,8 +1928,10 @@ function render() {
   ensureReplaceLesson();
   if (G && G.screen === 'combat') coachCatchUp();
   if (!G) {
+    if (typeof MUSIC !== 'undefined') MUSIC.playMenu();
     let html = GLOSSARY ? screenGlossary() : PICKING_CMDR ? screenCommanderPick() : PICKING ? screenPick() : screenTitle();
     if (MENU_INSPECT) html += inspectHTML(MENU_INSPECT);
+    html += soundPopupHTML();
     $app.innerHTML = html;
     fitCardNames($app);
     $side.style.display = 'none';
@@ -1912,6 +1957,7 @@ function render() {
     case 'victory': html = G.tutorial ? screenEnd(true) : screenVictory(); break;
   }
   if (G.modal) html += modalHTML();
+  html += soundPopupHTML();
   if (G.inspect) html += inspectHTML();
   if (G.ui && G.ui.prompt) html += promptHTML();
   if (G.ui && G.ui.react) html += reactHTML();
@@ -1922,6 +1968,13 @@ function render() {
   fitCardNames($app);
   $side.style.display = G.screen === 'combat' ? 'flex' : 'none';
   if (G.screen === 'combat') renderSide();
+  if (G.screen === 'dead') {
+    bindDefeatAnim();
+    if (typeof MUSIC !== 'undefined') MUSIC.playDefeat();
+  } else if (G.screen === 'victory' && !G.tutorial) {
+    bindVictoryAnim();
+    if (typeof MUSIC !== 'undefined') MUSIC.playVictory();
+  } else if (typeof MUSIC !== 'undefined') MUSIC.playAct(currentActIndex());
   placeSide();
   placeBattleInspect();
   placeCoach();
@@ -1996,7 +2049,7 @@ function screenTitle() {
         <button class="btn big" data-act="start">Start Game</button>
         <button class="btn big ghost" data-act="tutorial">Tutorial Battle</button>
         <button class="btn big ghost" data-act="glossary">Card Glossary</button>
-        <button class="btn big ghost" data-act="mute">${muteLabel()}</button>
+        ${soundButtonHTML('btn big ghost')}
       </div>
     </div>
   </div>`;
@@ -2095,7 +2148,10 @@ function screenGlossary() {
   return `<div class="screen glossary">
     <div class="glosshead">
       <h2>Card Glossary</h2>
-      <button class="btn ghost" data-act="menu">Back to menu</button>
+      <div class="glossheadactions">
+        ${soundButtonHTML('btn ghost')}
+        <button class="btn ghost" data-act="menu">Back to menu</button>
+      </div>
     </div>
     <input id="gloss-search" class="glosssearch" type="search" placeholder="Search by name, type or text" value="${(GLOSSARY.q || '').replace(/"/g, '&quot;')}" autocomplete="off">
     <div class="gtabs">${tabs}</div>
@@ -2391,12 +2447,49 @@ function recapHTML() {
   </div>`;
 }
 
+function defeatAnimSrc() {
+  const cmdr = (G && G.commander) || 'heroics';
+  return 'animations/defeat-' + cmdr + '.mp4';
+}
+
+function bindDefeatAnim() {
+  const scene = document.getElementById('defeatscene');
+  if (!scene) return;
+  const video = scene.querySelector('.defeatvideo');
+  const settle = () => {
+    if (!scene.isConnected) return;
+    if (video) video.pause();
+    scene.classList.add('settled');
+  };
+  if (!video) { settle(); return; }
+  video.addEventListener('ended', settle);
+  video.addEventListener('error', settle);
+  if (video.ended) { settle(); return; }
+  const play = video.play();
+  if (play && play.catch) play.catch(settle);
+}
+
 function screenEnd(win) {
+  if (!win) {
+    return `<div class="screen defeatscene" id="defeatscene">
+      <video class="defeatvideo" src="${defeatAnimSrc()}" autoplay muted playsinline></video>
+      <div class="defeatveil"></div>
+      <h1 class="defeat">DEFEAT</h1>
+      <div class="defeatafter">
+        <p>${G.tutorial
+          ? 'Your commander fell in the practice battle. Try again, or start a real run.'
+          : `Your commander fell on floor ${G.floor} (Act ${actOf(Math.max(0, G.floor - 1)) + 1}) with a ${G.deck.length}-card deck.`}</p>
+        ${recapHTML()}
+        ${soundButtonHTML('btn ghost')}
+        <button class="btn big" data-act="${G.tutorial ? 'menu' : 'start'}">${G.tutorial ? 'Back to menu' : 'Try Again'}</button>
+      </div>
+    </div>`;
+  }
   return `<div class="screen">
-    <div class="big-emoji">${win ? '🏆' : '💀'}</div>
-    <h1>${win ? 'VICTORY' : 'DEFEAT'}</h1>
+    <div class="big-emoji">🏆</div>
+    <h1>VICTORY</h1>
     <p>${G.tutorial
-      ? (win ? 'You won the practice battle. Ready for a real run?' : 'Your commander fell in the practice battle. Try again, or start a real run.')
+      ? 'You won the practice battle. Ready for a real run?'
       : `Your commander fell on floor ${G.floor} (Act ${actOf(Math.max(0, G.floor - 1)) + 1}) with a ${G.deck.length}-card deck.`}</p>
     ${recapHTML()}
     <button class="btn big" data-act="${G.tutorial ? 'menu' : 'start'}">${G.tutorial ? 'Back to menu' : 'Try Again'}</button>
@@ -2407,6 +2500,12 @@ function victoryArtSrc() {
   const line = (G && G.line) || 'paladin';
   const cmdr = (G && G.commander) || 'heroics';
   return 'victory/' + line + '-' + cmdr + '.jpg';
+}
+
+function victoryAnimSrc() {
+  const line = (G && G.line) || 'paladin';
+  const cmdr = (G && G.commander) || 'heroics';
+  return 'animations/victory-' + line + '-' + cmdr + '.mp4';
 }
 
 function actVictoryArtSrc() {
@@ -2432,15 +2531,36 @@ function screenActVictory() {
   </div>`;
 }
 
+function bindVictoryAnim() {
+  const scene = document.getElementById('victoryscene');
+  if (!scene) return;
+  const video = scene.querySelector('.victoryvideo');
+  const settle = () => {
+    if (!scene.isConnected) return;
+    if (video) video.pause();
+    scene.classList.add('settled');
+  };
+  if (!video) { settle(); return; }
+  video.addEventListener('ended', settle);
+  video.addEventListener('error', settle);
+  if (video.ended) { settle(); return; }
+  const play = video.play();
+  if (play && play.catch) play.catch(settle);
+}
+
 function screenVictory() {
   const line = (G && G.line) || 'paladin';
   const unlocked = UNLOCK_CARD[line] && META.clears[line] === 1;
-  return `<div class="screen victory">
-    <img class="victoryart" src="${victoryArtSrc()}" alt="" onerror="this.onerror=null;this.src='victory/${line}.jpg'">
-    <p class="victorycaption">The Final Act has been Conquered. Your Glory Awaits.</p>
-    ${recapHTML()}
-    ${unlocked ? `<p>Next ${LINES[line].name} run starts with ${CARDS[UNLOCK_CARD[line]].name}. Hard March is now available.</p>` : ''}
-    <button class="btn big" data-act="menu">Back to Main Menu</button>
+  return `<div class="screen victory finalvictory" id="victoryscene">
+    <video class="victoryvideo" src="${victoryAnimSrc()}" poster="${victoryArtSrc()}" autoplay muted playsinline></video>
+    <div class="victorygold"></div>
+    <div class="victoryafter">
+      <p class="victorycaption">The Final Act has been Conquered. Your Glory Awaits.</p>
+      ${recapHTML()}
+      ${unlocked ? `<p>Next ${LINES[line].name} run starts with ${CARDS[UNLOCK_CARD[line]].name}. Hard March is now available.</p>` : ''}
+      ${soundButtonHTML('btn ghost')}
+      <button class="btn big" data-act="menu">Back to Main Menu</button>
+    </div>
   </div>`;
 }
 
@@ -2932,6 +3052,7 @@ document.addEventListener('mouseup', ev => {
 /* ---------------- Input ---------------- */
 $app.addEventListener('click', ev => {
   if (suppressClick) { suppressClick = false; ev.preventDefault(); ev.stopPropagation(); return; }
+  if (ev.target.closest('.soundbox') && !ev.target.closest('.soundbox [data-act]')) return;
   const el = ev.target.closest('[data-act]');
   if (!el) return;
   const act = el.dataset.act;
@@ -2951,7 +3072,17 @@ $app.addEventListener('click', ev => {
       }
       render();
       break;
-    case 'mute': if (typeof SFX !== 'undefined') SFX.toggle(); sfx('click'); render(); break;
+    case 'mute': SOUND_OPEN = true; sfx('click'); render(); break;
+    case 'closesound': SOUND_OPEN = false; render(); break;
+    case 'togglemute':
+      if (typeof SFX !== 'undefined') {
+        if (SFX.muted() && SFX.volume() <= 0) SFX.setVolume(1);
+        else SFX.toggle();
+      }
+      if (typeof MUSIC !== 'undefined') MUSIC.syncMute();
+      sfx('click');
+      render();
+      break;
     case 'challenge': META.challenge = !META.challenge; saveMeta(); render(); break;
     case 'tutochoose': showCommanderPick(el.dataset.line); break;
     case 'choosecmdr':
@@ -3104,7 +3235,15 @@ document.addEventListener('input', ev => {
   if (line) line.textContent = n + ' card' + (n === 1 ? '' : 's') + '. Hover a card to enlarge it, right-click to inspect.';
 });
 
+document.addEventListener('input', ev => {
+  if (!ev.target || ev.target.id !== 'soundvol' || typeof SFX === 'undefined') return;
+  SFX.setVolume((+ev.target.value || 0) / 100);
+  if (typeof MUSIC !== 'undefined') MUSIC.syncMute();
+  syncSoundUI();
+});
+
 document.addEventListener('keydown', ev => {
+  if (ev.key === 'Escape' && SOUND_OPEN) { SOUND_OPEN = false; render(); return; }
   if (ev.target && (ev.target.tagName === 'INPUT' || ev.target.tagName === 'TEXTAREA')) {
     if (ev.key === 'Escape' && GLOSSARY) { showTitle(); }
     return;
