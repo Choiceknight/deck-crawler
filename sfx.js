@@ -3,12 +3,16 @@
 /* Procedural sound effects. No audio files: Web Audio oscillators and noise.
    Each cue uses its own pitch, texture, and length so actions stay easy to tell apart. */
 var SFX = (function () {
-  var ctx = null, master = null, muted = false, volume = 1;
+  var ctx = null, master = null, muted = false, sfxVolume = 1, musicVolume = 1;
   try { muted = localStorage.getItem('qfg-mute') === '1'; } catch (e) {}
-  try {
-    var storedVol = parseFloat(localStorage.getItem('qfg-volume'));
-    if (isFinite(storedVol)) volume = Math.max(0, Math.min(1, storedVol));
-  } catch (e) {}
+  function clampVol(v, fallback) {
+    var n = parseFloat(v);
+    return isFinite(n) ? Math.max(0, Math.min(1, n)) : fallback;
+  }
+  var legacyVol = 1;
+  try { legacyVol = clampVol(localStorage.getItem('qfg-volume'), 1); } catch (e) {}
+  try { sfxVolume = clampVol(localStorage.getItem('qfg-sfx-volume'), legacyVol); } catch (e) { sfxVolume = legacyVol; }
+  try { musicVolume = clampVol(localStorage.getItem('qfg-music-volume'), legacyVol); } catch (e) { musicVolume = legacyVol; }
 
   function ensure() {
     if (ctx) return ctx;
@@ -38,7 +42,7 @@ var SFX = (function () {
   }
 
   function tone(freq, dur, type, peak, slide, delay, attack) {
-    if (!ensure() || muted) return;
+    if (!ensure() || muted || sfxVolume <= 0) return;
     var t0 = ctx.currentTime + (delay || 0);
     var o = ctx.createOscillator();
     o.type = type || 'sine';
@@ -50,7 +54,7 @@ var SFX = (function () {
   }
 
   function noise(dur, peak, filterType, freq, delay, q, sweepTo) {
-    if (!ensure() || muted) return;
+    if (!ensure() || muted || sfxVolume <= 0) return;
     var t0 = ctx.currentTime + (delay || 0);
     var n = Math.max(1, Math.floor(ctx.sampleRate * dur));
     var buf = ctx.createBuffer(1, n, ctx.sampleRate);
@@ -76,7 +80,7 @@ var SFX = (function () {
 
   var last = {};
   function play(name) {
-    if (muted) return;
+    if (muted || sfxVolume <= 0) return;
     unlock();
     var nowMs = Date.now();
     if (last[name] && nowMs - last[name] < 40) return;
@@ -170,7 +174,7 @@ var SFX = (function () {
   }
 
   function outputGain() {
-    return muted || volume <= 0 ? 0 : 0.28 * volume;
+    return muted || sfxVolume <= 0 ? 0 : 0.28 * sfxVolume;
   }
 
   function setMuted(v) {
@@ -179,11 +183,22 @@ var SFX = (function () {
     if (master) master.gain.value = outputGain();
   }
 
-  function setVolume(v) {
-    volume = Math.max(0, Math.min(1, Number(v) || 0));
-    try { localStorage.setItem('qfg-volume', String(volume)); } catch (e) {}
-    if (volume > 0 && muted) setMuted(false);
+  function setSfxVolume(v) {
+    sfxVolume = Math.max(0, Math.min(1, Number(v) || 0));
+    try { localStorage.setItem('qfg-sfx-volume', String(sfxVolume)); } catch (e) {}
+    if (sfxVolume > 0 && muted) setMuted(false);
     else if (master) master.gain.value = outputGain();
+  }
+
+  function setMusicVolume(v) {
+    musicVolume = Math.max(0, Math.min(1, Number(v) || 0));
+    try { localStorage.setItem('qfg-music-volume', String(musicVolume)); } catch (e) {}
+    if (musicVolume > 0 && muted) setMuted(false);
+  }
+
+  function setVolume(v) {
+    setSfxVolume(v);
+    setMusicVolume(v);
   }
 
   document.addEventListener('pointerdown', unlock, { once: false });
@@ -192,9 +207,13 @@ var SFX = (function () {
   return {
     play: play,
     unlock: unlock,
-    muted: function () { return muted || volume <= 0; },
-    volume: function () { return volume; },
+    muted: function () { return muted; },
+    volume: function () { return sfxVolume; },
+    sfxVolume: function () { return sfxVolume; },
+    musicVolume: function () { return musicVolume; },
     setVolume: setVolume,
+    setSfxVolume: setSfxVolume,
+    setMusicVolume: setMusicVolume,
     setMuted: setMuted,
     toggle: function () { setMuted(!muted); return muted; },
   };

@@ -27,9 +27,112 @@ function loadMeta() {
 }
 function saveMeta() { try { localStorage.setItem(META_KEY, JSON.stringify(META)); } catch (e) {} }
 let META = loadMeta();
+const RUN_KEY = 'qfg-run-v1';
+function canSaveRun() {
+  return !!(G && !G.tutorial && G.screen !== 'dead' && G.screen !== 'victory');
+}
+function maxUid(value, max) {
+  if (!value || typeof value !== 'object') return max;
+  if (typeof value.uid === 'number' && value.uid > max) max = value.uid;
+  if (Array.isArray(value)) {
+    for (let i = 0; i < value.length; i++) max = maxUid(value[i], max);
+  } else {
+    for (const key in value) max = maxUid(value[key], max);
+  }
+  return max;
+}
+function snapshotRun() {
+  const copy = JSON.parse(JSON.stringify(G));
+  copy.toast = null;
+  copy.inspect = null;
+  copy.pv = null;
+  copy.modal = null;
+  if (copy.ui) {
+    copy.ui.busy = false;
+    copy.ui.ending = false;
+    copy.ui.sel = null;
+    copy.ui.atk = null;
+    copy.ui.prompt = null;
+    copy.ui.react = null;
+    copy.ui.voidPick = null;
+    copy.ui.holdUids = null;
+    copy.ui.acting = null;
+    copy.ui.last = null;
+  }
+  return { v: 1, uidSeq: uidSeq, run: copy };
+}
+function saveRun() {
+  if (!canSaveRun()) return;
+  try { localStorage.setItem(RUN_KEY, JSON.stringify(snapshotRun())); } catch (e) {}
+}
+function clearRunSave() {
+  try { localStorage.removeItem(RUN_KEY); } catch (e) {}
+}
+function loadRunSave() {
+  try {
+    const data = JSON.parse(localStorage.getItem(RUN_KEY) || 'null');
+    const run = data && data.run;
+    if (!data || data.v !== 1 || !run || run.tutorial) return null;
+    if (!run.line || !LINES[run.line] || !Array.isArray(run.map) || !Array.isArray(run.deck) || !run.p) return null;
+    if (run.screen === 'dead' || run.screen === 'victory') return null;
+    return data;
+  } catch (e) { return null; }
+}
+function hasRunSave() { return !!loadRunSave(); }
+function savedRunSummary() {
+  const data = loadRunSave();
+  if (!data) return '';
+  const run = data.run;
+  const line = LINES[run.line].name;
+  const cmdr = COMMANDERS[run.commander] ? COMMANDERS[run.commander].name : 'Commander';
+  const fl = Math.min(run.screen === 'map' ? (run.floor || 0) + 1 : (run.floor || 1), RUN.FLOORS);
+  return `${line} · ${cmdr} · Floor ${fl}`;
+}
+function syncRunSave() {
+  if (!G || G.tutorial) return;
+  if (G.screen === 'dead' || G.screen === 'victory') clearRunSave();
+  else saveRun();
+}
+async function continueRun() {
+  const data = loadRunSave();
+  if (!data) { clearRunSave(); render(); return; }
+  G = data.run;
+  uidSeq = Math.max(data.uidSeq || 1, maxUid(G, 0) + 1);
+  PICKING = false;
+  PICKING_CMDR = false;
+  PENDING_LINE = null;
+  TUTORIAL = false;
+  GLOSSARY = null;
+  MENU_INSPECT = null;
+  SOUND_OPEN = false;
+  if (!G.trinkets) G.trinkets = [];
+  if (!G.potions) G.potions = [];
+  G.toast = null;
+  G.inspect = null;
+  G.pv = null;
+  G.modal = null;
+  if (G.ui) {
+    G.ui.busy = false;
+    G.ui.ending = false;
+    G.ui.sel = null;
+    G.ui.atk = null;
+    G.ui.prompt = null;
+    G.ui.react = null;
+    G.ui.voidPick = null;
+    G.ui.holdUids = null;
+    G.ui.acting = null;
+  }
+  render();
+  if (G && G.screen === 'combat' && G.g) {
+    if (G.g.over) await checkBattleEnd();
+    else if (G.g.turn === 1) await runEnemyTurn();
+  }
+}
 function sfx(name) { if (typeof SFX !== 'undefined') SFX.play(name); }
 let SOUND_OPEN = false;
-function soundIsOn() { return typeof SFX !== 'undefined' && !SFX.muted() && SFX.volume() > 0; }
+function soundIsOn() {
+  return typeof SFX !== 'undefined' && !SFX.muted() && (SFX.sfxVolume() > 0 || SFX.musicVolume() > 0);
+}
 function muteLabel() { return soundIsOn() ? 'Sound: On' : 'Sound: Off'; }
 function soundButtonHTML(kind) {
   const on = soundIsOn();
@@ -37,14 +140,18 @@ function soundButtonHTML(kind) {
 }
 function soundPopupHTML() {
   if (!SOUND_OPEN || typeof SFX === 'undefined') return '';
-  const vol = Math.round(SFX.volume() * 100);
+  const sfxVol = Math.round(SFX.sfxVolume() * 100);
+  const musicVol = Math.round(SFX.musicVolume() * 100);
   const on = soundIsOn();
   return `<div class="modal soundpop" data-act="closesound">
     <div class="soundbox">
       <h2>Sound</h2>
       <p class="soundstate" id="soundstate">${on ? 'Sound is on' : 'Sound is off'}</p>
-      <label class="soundslider">Volume <b id="soundvolabel">${vol}%</b>
-        <input id="soundvol" type="range" min="0" max="100" step="1" value="${vol}">
+      <label class="soundslider">Sound effects <b id="sfxvolabel">${sfxVol}%</b>
+        <input id="sfxvol" type="range" min="0" max="100" step="1" value="${sfxVol}">
+      </label>
+      <label class="soundslider">Music <b id="musicvolabel">${musicVol}%</b>
+        <input id="musicvol" type="range" min="0" max="100" step="1" value="${musicVol}">
       </label>
       <button class="btn" data-act="togglemute">${on ? 'Turn sound off' : 'Turn sound on'}</button>
       <button class="btn ghost" data-act="closesound">Close</button>
@@ -64,8 +171,11 @@ function syncSoundUI() {
   if (state) state.textContent = on ? 'Sound is on' : 'Sound is off';
   const toggle = document.querySelector('.soundbox [data-act="togglemute"]');
   if (toggle) toggle.textContent = on ? 'Turn sound off' : 'Turn sound on';
-  const label = document.getElementById('soundvolabel');
-  if (label && typeof SFX !== 'undefined') label.textContent = Math.round(SFX.volume() * 100) + '%';
+  if (typeof SFX === 'undefined') return;
+  const sfxLabel = document.getElementById('sfxvolabel');
+  if (sfxLabel) sfxLabel.textContent = Math.round(SFX.sfxVolume() * 100) + '%';
+  const musicLabel = document.getElementById('musicvolabel');
+  if (musicLabel) musicLabel.textContent = Math.round(SFX.musicVolume() * 100) + '%';
 }
 
 /* ---------------- Run ---------------- */
@@ -76,6 +186,15 @@ let TUTORIAL = false;     // the pick leads to a single practice battle instead 
 let GLOSSARY = null;      // { tab, q } while the card glossary is open
 let MENU_INSPECT = null;  // right-click inspect outside a run (glossary)
 
+function stillInBattle(g) { return !!(G && G.g === g && G.ui); }
+function leaveToMenu() {
+  if (G && G.ui) {
+    if (G.ui.react) { const react = G.ui.react; G.ui.react = null; react.resolve(null); }
+    if (G.ui.prompt && G.ui.prompt.resolve) { const prompt = G.ui.prompt; G.ui.prompt = null; prompt.resolve(null); }
+  }
+  if (G && !G.tutorial) saveRun();
+  showTitle();
+}
 function showTitle() { G = null; PICKING = false; PICKING_CMDR = false; PENDING_LINE = null; TUTORIAL = false; GLOSSARY = null; MENU_INSPECT = null; SOUND_OPEN = false; render(); }
 function showPick(tutorial) { G = null; PICKING = true; PICKING_CMDR = false; PENDING_LINE = null; TUTORIAL = !!tutorial; GLOSSARY = null; MENU_INSPECT = null; render(); }
 function showCommanderPick(lineKey) { G = null; PICKING = false; PICKING_CMDR = true; PENDING_LINE = lineKey; GLOSSARY = null; MENU_INSPECT = null; render(); }
@@ -534,16 +653,19 @@ function queueEvents() {
 function fx(key, text, cls, shake) { fxQ.push({ key, text, cls }); if (shake) fxQ.push({ key, text: '', cls: 'shake' }); }
 
 function showToast(msg) {
+  if (!G) return;
   G.toast = msg; render();
   setTimeout(() => { if (G && G.toast === msg) { G.toast = null; render(); } }, 1500);
 }
 
 async function afterPlayerAction(mark) {
+  const g = G && G.g;
   queueEvents();
   if (mark) await settleMotion(mark);
   else render();
+  if (!stillInBattle(g)) return;
   await checkBattleEnd();
-  if (G.screen !== 'combat' || G.g.over) return;
+  if (!stillInBattle(g) || G.screen !== 'combat' || G.g.over) return;
   if (G.g.turn === 1) await runEnemyTurn();
   else await beat(550);
 }
@@ -1363,13 +1485,17 @@ async function runEnemyTurn() {
   queueEvents();
   turnBanner(false);
   await sleep(2000);   // let the turn change sink in
-  if (!G.tutorial && (g.reactMem || 0) > 0) {
+  if (!stillInBattle(g)) return;
+  if (!G.tutorial && G.commander === 'echoes' && (g.reactMem || 0) >= 2) {
     const choice = await askReaction();
+    if (!stillInBattle(g)) return;
     if (choice && applyReaction(g, choice)) {
+      G.p.life = g.sides[0].life;
       sfx('react');
       queueEvents();
       render();
       await sleep(700);
+      if (!stillInBattle(g)) return;
     }
     g.reactMem = 0;
     if (G.ui) G.ui.react = null;
@@ -1378,38 +1504,45 @@ async function runEnemyTurn() {
   while (!g.over && g.turn === 1 && guard++ < 60) {
     const a = AI.next(g, 1);
     await sleep(800);                              // the opponent "thinks" before every action
+    if (!stillInBattle(g)) return;
     if (a.type === 'pass') {
       showToast(g.sides[1].name + ' passes');
       await sleep(1200);
+      if (!stillInBattle(g)) return;
       const mark = beginMotion();
       pass(g, 1);
       queueEvents();
       await settleMotion(mark);
       await sleep(2100);
+      if (!stillInBattle(g)) return;
       continue;
     } else if (a.type === 'play') {
       const inst = g.sides[1].hand[a.hi];
       ui.last = { id: inst.id, equips: [], who: g.sides[1].name };
       showPV(inst.id, []);
       await animatePlay(1, a.hi, a.target, null);  // card flies out of their hand onto the board
+      if (!stillInBattle(g)) return;
       const mark = beginMotion();
       const r = playCard(g, 1, a.hi, a.target);
       if (!r.ok) pass(g, 1);
       queueEvents();
       await settleMotion(mark);
       await sleep(2100);
+      if (!stillInBattle(g)) return;
       continue;
     } else if (a.type === 'evolve') {
       const inst = g.sides[1].hand[a.hi];
       ui.last = { id: inst.id, equips: [], who: g.sides[1].name };
       showPV(inst.id, []);
       await animatePlay(1, a.hi, null, a.slot);
+      if (!stillInBattle(g)) return;
       const mark = beginMotion();
       const r = evolveCard(g, 1, a.hi, a.slot);
       if (!r.ok) pass(g, 1);
       queueEvents();
       await settleMotion(mark);
       await sleep(2100);
+      if (!stillInBattle(g)) return;
       continue;
     } else if (a.type === 'attack') {
       const atk = g.sides[1].field[a.ci];
@@ -1417,6 +1550,7 @@ async function runEnemyTurn() {
       showPV(atk.card.id, atk.equips.map(e => e.id), power(atk));
       render();
       await sleep(1200);
+      if (!stillInBattle(g)) return;
       let blk = null;
       let sacrifice = false;
       if (a.target.kind === 'commander') {
@@ -1425,19 +1559,23 @@ async function runEnemyTurn() {
       } else if (a.target.kind === 'champion' && canHeroicSacrifice(g, 0, atk, a.target.idx)) {
         sacrifice = await askSacrifice(atk, a.target.idx);
       }
+      if (!stillInBattle(g)) return;
       let hitEl = sacrifice ? targetEl(0, { kind: 'commander' }) : targetEl(0, a.target);
       let intercept = null;
       if (blk != null && blk >= 0) {
         intercept = await animateBlock(0, blk, targetEl(0, { kind: 'commander' }));
+        if (!stillInBattle(g)) return;
         if (intercept) {
           await animateBlockSuspend(intercept);
           hitEl = showBlockShield(intercept, 1) || intercept;
           await sleep(280);
         }
       }
+      if (!stillInBattle(g)) return;
       if (blk != null && blk >= 0) sfx('block');
       if (sacrifice) sfx('block');
       await animateStrike(1, a.ci, hitEl);
+      if (!stillInBattle(g)) return;
       if (intercept) {
         intercept.classList.add('hit');
         if (intercept.blockShield) intercept.blockShield.classList.add('struck');
@@ -1449,6 +1587,7 @@ async function runEnemyTurn() {
       queueEvents();
       await settleMotion(mark);
       await sleep(2100);                            // let the result be read
+      if (!stillInBattle(g)) return;
       continue;
     } else if (a.type === 'decree') {
       const mark = beginMotion();
@@ -1456,12 +1595,15 @@ async function runEnemyTurn() {
       queueEvents();
       await settleMotion(mark);
       await sleep(2100);
+      if (!stillInBattle(g)) return;
       continue;
     }
     queueEvents();
     render();
     await sleep(2100);                            // let the result be read
+    if (!stillInBattle(g)) return;
   }
+  if (!stillInBattle(g)) return;
   ui.acting = null;
   ui.busy = false;
   queueEvents();
@@ -1599,7 +1741,8 @@ function abilityBoxHTML(s) {
     (cmd.id === 'phylactery' && !G.g.sides[1].phylacteryUsed) ||
     cmd.id === 'feast';
   const spent = abilitySpent(s);
-  return `<button type="button" class="abilbox ${cmd.id}${ready ? ' ready' : ''}${spent ? ' spent' : ''}" data-act="abil" data-abil="${cmd.id}" aria-label="${cmd.ability}">${cmd.ability}</button>`;
+  const label = (s === 0 && cmd.boxLabel) ? cmd.boxLabel : cmd.ability;
+  return `<button type="button" class="abilbox ${cmd.id}${ready ? ' ready' : ''}${spent ? ' spent' : ''}" data-act="abil" data-abil="${cmd.id}" aria-label="${label}">${label}</button>`;
 }
 function commanderHTML(s) {
   const g = G.g, sd = g.sides[s], ui = G.ui;
@@ -1692,7 +1835,13 @@ function gaugeHTML(hint) {
   </div>`;
 }
 
+function syncCombatLife() {
+  if (!G || G.screen !== 'combat' || !G.g || !G.g.sides[0]) return;
+  G.p.life = Math.max(0, G.g.sides[0].life);
+  G.p.maxLife = G.g.sides[0].maxLife;
+}
 function topbar() {
+  syncCombatLife();
   const fl = Math.min(G.screen === 'map' ? G.floor + 1 : G.floor, RUN.FLOORS);
   const where = G.tutorial ? 'Tutorial battle' : `Act ${actOf(fl - 1) + 1} · Floor ${fl}`;
   return `<div class="topbar">
@@ -1706,6 +1855,7 @@ function topbar() {
     <div class="sp"></div>
     ${soundButtonHTML('link')}
     <button class="link" data-act="viewdeck">View deck</button>
+    <button class="link" data-act="menu">Main Menu</button>
     <button class="link" data-act="restart">Restart</button>
   </div>`;
 }
@@ -1786,7 +1936,8 @@ function fitCardNames(root) {
     el.style.fontSize = '';
     let size = parseFloat(getComputedStyle(el).fontSize);
     const min = Math.min(size, Math.max(4.5, size * 0.55));
-    while ((el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1) && size > min) {
+    const overflows = () => el.scrollHeight > el.clientHeight || el.scrollWidth > el.clientWidth;
+    while (overflows() && size > min) {
       size -= 0.25;
       el.style.fontSize = size + 'px';
     }
@@ -1801,7 +1952,7 @@ function fitCardNames(root) {
     let size = start;
     const min = Math.min(start, Math.max(6, start * 0.7));
     const bannerTall = () => evo.getBoundingClientRect().height > start * 3.4;
-    while ((text.scrollHeight > text.clientHeight + 1 || bannerTall()) && size > min) {
+    while ((text.scrollHeight > text.clientHeight || bannerTall()) && size > min) {
       size -= 0.3;
       evo.style.fontSize = size + 'px';
     }
@@ -1835,7 +1986,7 @@ function showAbilityPop(btn) {
   const pop = document.getElementById('ability-pop');
   const cmd = COMMANDERS[btn.dataset.abil] || bossAbilityById(btn.dataset.abil);
   if (!pop || !cmd) return;
-  pop.innerHTML = `<b>${cmd.ability}</b><span>${cmd.text}</span>`;
+  pop.innerHTML = `<b>${cmd.ability}</b><span>${cmd.text}</span>${cmd.extraAbility ? `<b>${cmd.extraAbility}</b><span>${cmd.extraText}</span>` : ''}`;
   pop.hidden = false;
   const r = btn.getBoundingClientRect();
   const w = pop.offsetWidth, h = pop.offsetHeight;
@@ -1926,7 +2077,7 @@ function render() {
   hideAbilityPop();
   syncAttackCursor();
   ensureReplaceLesson();
-  if (G && G.screen === 'combat') coachCatchUp();
+  if (G && G.screen === 'combat') { syncCombatLife(); coachCatchUp(); }
   if (!G) {
     if (typeof MUSIC !== 'undefined') MUSIC.playMenu();
     let html = GLOSSARY ? screenGlossary() : PICKING_CMDR ? screenCommanderPick() : PICKING ? screenPick() : screenTitle();
@@ -1980,9 +2131,11 @@ function render() {
   placeCoach();
   placeInventory();
   requestAnimationFrame(function () { placeSide(); placeBattleInspect(); placeCoach(); placeInventory(); syncReplacePop(); });
+  fitMap();
   const mw = $app.querySelector('.mapwrap');
   if (mw) mw.scrollLeft = 0;   // each act is its own left-to-right map
   flushFx();
+  syncRunSave();
 }
 
 function renderSide() {
@@ -2000,8 +2153,8 @@ function placeSide() {
   if (!me) return;
   const mr = me.getBoundingClientRect();
   const handTop = hand ? hand.getBoundingClientRect().top : window.innerHeight;
-  const logW = Math.max(132, Math.round(mr.width * 1.12));
-  const logH = Math.max(120, Math.round(mr.height));
+  const logW = Math.max(156, Math.round(mr.width * 1.32));
+  const logH = Math.max(140, Math.round(mr.height * 1.12));
   const labelH = 24;
   const gap = 10;
   const left = Math.round(mr.left - gap - logW);
@@ -2046,7 +2199,8 @@ function screenTitle() {
       <h1>Quest for Glory</h1>
       <p>You are the Commander of your chosen Champion. Build your deck with allies, spells and equipment cards. Venture through the trials and gain eternal glory.</p>
       <div class="menubtns">
-        <button class="btn big" data-act="start">Start Game</button>
+        ${hasRunSave() ? `<button class="btn big" data-act="continue">Continue</button><p class="continuenote">${savedRunSummary()}</p>` : ''}
+        <button class="btn big ${hasRunSave() ? 'ghost' : ''}" data-act="start">Start Game</button>
         <button class="btn big ghost" data-act="tutorial">Tutorial Battle</button>
         <button class="btn big ghost" data-act="glossary">Card Glossary</button>
         ${soundButtonHTML('btn big ghost')}
@@ -2083,12 +2237,13 @@ function screenCommanderPick() {
       <span class="pickname">${C.name}</span>
       <span class="pickability">${C.icon} ${C.ability}</span>
       <span class="pickstyle">${C.text}</span>
+      ${C.extraAbility ? `<span class="pickability">${C.icon} ${C.extraAbility}</span><span class="pickstyle">${C.extraText}</span>` : ''}
     </button>`;
   }).join('');
   const line = PENDING_LINE && LINES[PENDING_LINE] ? LINES[PENDING_LINE].name : 'champion';
   return `<div class="screen pick">
     <h2>${TUTORIAL ? 'Tutorial: choose a commander' : 'Choose your commander'}</h2>
-    <p>You will fight as this commander with the ${line} line. Each commander has a unique ability.</p>
+    <p>You will fight as this commander with the ${line} line. Each commander has unique abilities.</p>
     <div class="pickrow">${opts}</div>
     <button class="btn ghost" data-act="backchamp">Back to champions</button>
   </div>`;
@@ -2188,11 +2343,28 @@ function screenMap() {
     });
   }
   const hidden = `<div class="mapfog">Choose a path indicated by the glowing icons.</div>`;
-  return `<div class="mapwrap"><div class="mapcol">
+  return `<div class="mapwrap"><div class="mapfit"><div class="mapcol">
     <div class="actbanner">${ACT_NAMES[act]}</div>
     <div class="map map-lr" style="width:${W}px;height:${H}px"><svg width="${W}" height="${H}">${lines}</svg>${nodes}</div>
     ${hidden}
-  </div></div>`;
+  </div></div></div>`;
+}
+function fitMap() {
+  const wrap = $app.querySelector('.mapwrap');
+  const fit = $app.querySelector('.mapfit');
+  const col = $app.querySelector('.mapcol');
+  if (!wrap || !fit || !col) return;
+  col.style.transform = 'none';
+  fit.style.width = '';
+  fit.style.height = '';
+  const cs = getComputedStyle(wrap);
+  const padX = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight);
+  const padY = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
+  const scale = Math.min(1, (wrap.clientWidth - padX) / col.offsetWidth, (wrap.clientHeight - padY) / col.offsetHeight);
+  col.style.transformOrigin = 'top left';
+  col.style.transform = 'scale(' + scale + ')';
+  fit.style.width = Math.ceil(col.offsetWidth * scale) + 'px';
+  fit.style.height = Math.ceil(col.offsetHeight * scale) + 'px';
 }
 
 function screenCombat() {
@@ -2632,14 +2804,14 @@ function modalHTML() {
 
 function reactHTML() {
   const mem = (G.g && G.g.reactMem) || 0;
-  const opts = [];
-  if (mem >= 1) opts.push(`<button class="choice" data-act="react" data-kind="brace"><b>Brace</b><span>Spend 1 leftover Echo. The next hit on you is reduced by 3.</span></button>`);
-  if (mem >= 2) opts.push(`<button class="choice" data-act="react" data-kind="ward"><b>Ward</b><span>Spend 2 leftover Echoes. Become immune until your next turn.</span></button>`);
-  if (mem >= 2) opts.push(`<button class="choice" data-act="react" data-kind="draw"><b>Focus</b><span>Spend 2 leftover Echoes. Draw 1 card.</span></button>`);
   return `<div class="modal prompt">
     <h2>Leftover Echoes: ${mem}</h2>
-    <p>You passed with Echoes still on your side. Spend them on a reaction, or hold nothing back.</p>
-    <div class="row">${opts.join('')}<button class="choice" data-act="react" data-kind=""><b>No reaction</b><span>Keep the enemy turn moving.</span></button></div>
+    <p>You passed with 2 or more Echoes still on your side. Choose one, or hold nothing back.</p>
+    <div class="row">
+      <button class="choice" data-act="react" data-kind="draw"><b>Draw 1 card</b><span>Spend leftover Echoes. Draw 1 card.</span></button>
+      <button class="choice" data-act="react" data-kind="heal"><b>Heal 2 health</b><span>Spend leftover Echoes. Restore 2 health.</span></button>
+      <button class="choice" data-act="react" data-kind=""><b>No reaction</b><span>Keep the enemy turn moving.</span></button>
+    </div>
   </div>`;
 }
 
@@ -3057,10 +3229,14 @@ $app.addEventListener('click', ev => {
   if (!el) return;
   const act = el.dataset.act;
   switch (act) {
-    case 'start': showPick(false); break;
+    case 'start':
+      if (hasRunSave() && !confirm('Start a new run? Your saved run will be replaced once the new run begins.')) break;
+      showPick(false);
+      break;
+    case 'continue': continueRun(); break;
     case 'tutorial': showPick(true); break;
     case 'glossary': showGlossary(); break;
-    case 'menu': showTitle(); break;
+    case 'menu': leaveToMenu(); break;
     case 'actcontinue':
       if (!G || !G.actVictory) break;
       if (G.actVictory.final) {
@@ -3076,8 +3252,11 @@ $app.addEventListener('click', ev => {
     case 'closesound': SOUND_OPEN = false; render(); break;
     case 'togglemute':
       if (typeof SFX !== 'undefined') {
-        if (SFX.muted() && SFX.volume() <= 0) SFX.setVolume(1);
-        else SFX.toggle();
+        if (SFX.muted() || (SFX.sfxVolume() <= 0 && SFX.musicVolume() <= 0)) {
+          if (SFX.sfxVolume() <= 0) SFX.setSfxVolume(1);
+          if (SFX.musicVolume() <= 0) SFX.setMusicVolume(1);
+          SFX.setMuted(false);
+        } else SFX.toggle();
       }
       if (typeof MUSIC !== 'undefined') MUSIC.syncMute();
       sfx('click');
@@ -3113,7 +3292,11 @@ $app.addEventListener('click', ev => {
     case 'sacrifice': {
       const p = G.ui.prompt; G.ui.prompt = null; render(); p.resolve(el.dataset.yes === '1'); break;
     }
-    case 'restart': if (confirm(G.tutorial ? 'Leave the tutorial?' : 'Abandon this run?')) showTitle(); break;
+    case 'restart':
+      if (!confirm(G.tutorial ? 'Leave the tutorial?' : 'Abandon this run?')) break;
+      if (!G.tutorial) clearRunSave();
+      showTitle();
+      break;
     case 'node': enterNode(+el.dataset.f, +el.dataset.i); break;
     case 'hand': clickHand(+el.dataset.i); break;
     case 'slot': clickSlot(+el.dataset.s, +el.dataset.i); break;
@@ -3236,8 +3419,11 @@ document.addEventListener('input', ev => {
 });
 
 document.addEventListener('input', ev => {
-  if (!ev.target || ev.target.id !== 'soundvol' || typeof SFX === 'undefined') return;
-  SFX.setVolume((+ev.target.value || 0) / 100);
+  if (!ev.target || typeof SFX === 'undefined') return;
+  const value = (+ev.target.value || 0) / 100;
+  if (ev.target.id === 'sfxvol') SFX.setSfxVolume(value);
+  else if (ev.target.id === 'musicvol') SFX.setMusicVolume(value);
+  else return;
   if (typeof MUSIC !== 'undefined') MUSIC.syncMute();
   syncSoundUI();
 });
@@ -3267,8 +3453,9 @@ window.addEventListener('resize', function () {
   resizeFrame = requestAnimationFrame(function () {
     const board = $app.querySelector('.board');
     if (board) fitCardNames(board);
-    placeSide(); placeBattleInspect(); placeCoach(); placeInventory();
+    placeSide(); placeBattleInspect(); placeCoach(); placeInventory(); fitMap();
   });
 });
 
+window.addEventListener('pagehide', saveRun);
 render();

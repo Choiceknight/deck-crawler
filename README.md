@@ -10,7 +10,7 @@ Open `index.html` in a modern browser (Chrome, Edge or Firefox). No install or b
 ## How to play
 
 - Pick a starter line (Paladin, Mage or Shinobi). It adds a Rookie, Elite and Hero champion plus themed cards to your deck.
-- Then pick a commander. Commander of the Void has **Void Affection**, Commander of Heroics has **Heroic Sacrifice**, and Commander of Echoes has **Echo Retention**. Hover the ability box on your commander to reread it. When Void Affection is ready, click your Void to activate it or view the Void.
+- Then pick a commander. Commander of the Void has **Void Affection** and **Void Manipulation**, Commander of Heroics has **Heroic Sacrifice** and **Heroic Valor**, and Commander of Echoes has **Echo Retention** and **Leftover Echoes**. Hover the ability box on your commander to reread it. When Void Affection is ready, click your Void to activate it or view the Void. Void Manipulation grants 1 Echo the first time each player turn a card enters the opponent's Void. Heroic Valor grants 1 Echo the first time each player turn one of your champions or allies attacks. If Commander of Echoes passes with 2 or more leftover Echoes, choose to draw 1 card or heal 2 health.
 - Every card costs **Echoes**. Spend past 0 and the turn passes to your opponent.
 - Click a card to select it, click it again to play it. Equipment and targeted spells need a target.
 - **Evolve:** play an Elite onto your Rookie (or a Hero onto your Elite) for a discounted cost.

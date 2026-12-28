@@ -215,11 +215,12 @@ themeCard('mag_orb', 'mage', 'equipment', { name: 'Orb of Embers', cost: 2, powe
   text: '+2 Power. On attack: deal 3 damage to the enemy commander.', onAttack: function (g, s) { dealCommander(g, opp(s), 3); } });
 
 /* ===== Shinobi: Reno. Evasive strikers, assassinations and burst damage. ===== */
-lineCard('shi1', 'shinobi', 'rookie', { name: 'Reno - The Ninja', cost: 2, power: 3, icon: '🥷', keywords: ['evasive'], text: '' });
-lineCard('shi2', 'shinobi', 'elite',  { name: 'Reno - The Shadow', cost: 4, power: 4, icon: '🌑', keywords: ['evasive'],
+lineCard('shi1', 'shinobi', 'rookie', { name: 'Reno - The Ninja', cost: 2, power: 3, icon: '🥷', keywords: ['evasive'],
+  text: 'On play: deal 2 damage to the enemy commander.', onPlay: function (g, s) { dealCommander(g, opp(s), 2); } });
+lineCard('shi2', 'shinobi', 'elite',  { name: 'Reno - The Shadow', cost: 4, power: 5, icon: '🌑', keywords: ['evasive'],
   text: 'When it damages the commander: draw 1 card. Heal your commander 2.',
   onHitCommander: function (g, s) { draw(g, s, 1); heal(g, s, 2); } });
-lineCard('shi3', 'shinobi', 'hero',   { name: 'Reno - The Unseen Shinobi', cost: 6, power: 7, icon: '🌫️', keywords: ['evasive'],
+lineCard('shi3', 'shinobi', 'hero',   { name: 'Reno - The Unseen Shinobi', cost: 6, power: 8, icon: '🌫️', keywords: ['evasive'],
   text: 'When it damages the commander: draw 1 card. Deal 4 more damage.',
   onHitCommander: function (g, s) { draw(g, s, 1); dealCommander(g, opp(s), 4); } });
 themeCard('shi_scout', 'shinobi', 'champion', { name: 'Shadow Scout', cost: 1, power: 2, icon: '👤', keywords: ['evasive'],
@@ -229,10 +230,10 @@ themeCard('shi_kunoichi', 'shinobi', 'champion', { name: 'Kunoichi', cost: 3, po
 themeCard('shi_smoke', 'shinobi', 'champion', { name: 'Smoke Bomber', cost: 3, power: 4, icon: '💨', keywords: ['evasive'],
   text: 'On play: suspend the strongest enemy champion or ally.',
   onPlay: function (g, s) { var t = strongestChamp(g, opp(s)); if (t) suspendChamp(g, opp(s), t.i); } });
-themeCard('shi_master', 'shinobi', 'champion', { name: 'Blade Master', cost: 4, power: 6, icon: '🗡️',
+themeCard('shi_master', 'shinobi', 'champion', { name: 'Blade Master', cost: 4, power: 7, icon: '🗡️',
   text: 'On attack: deal 5 damage to the enemy commander.', onAttack: function (g, s) { dealCommander(g, opp(s), 5); } });
 themeCard('shi_silent', 'shinobi', 'spell', { name: 'Silent Strike', cost: 1, icon: '🔪', target: 'enemyChamp', aiKind: 'removal',
-  valid: function (g, s, c) { return c.suspended || power(c) <= 3; }, text: 'Destroy a suspended enemy champion or ally, or an enemy champion or ally with Power 3 or less.',
+  valid: function (g, s, c) { return c.suspended || power(c) <= 4; }, text: 'Destroy a suspended enemy champion or ally, or an enemy champion or ally with Power 4 or less.',
   play: function (g, s, x) { destroyChamp(g, x.target.s, x.target.i); } });
 themeCard('shi_flurry', 'shinobi', 'spell', { name: 'Shuriken Flurry', cost: 2, icon: '⭐',
   text: 'Deal 7 damage to the enemy commander.', play: function (g, s) { dealCommander(g, opp(s), 7); } });

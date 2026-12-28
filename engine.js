@@ -32,28 +32,37 @@ var COMMANDERS = {
     id: 'void',
     name: 'Commander of the Void',
     ability: 'Void Affection',
+    extraAbility: 'Void Manipulation',
+    boxLabel: 'Void Abilities',
     icon: '💜',
     art: 'commanderart/void.jpg',
     face: 'commanderart/void-face.jpg',
     text: 'When your Void reaches 6 cards, click the Void to activate Void Affection: return 1 Void card to your hand, then shuffle the rest of the Void back into your deck.',
+    extraText: 'Once per player turn, when a card enters the opponent\'s Void, gain 1 Echo.',
   },
   heroics: {
     id: 'heroics',
     name: 'Commander of Heroics',
     ability: 'Heroic Sacrifice',
+    extraAbility: 'Heroic Valor',
+    boxLabel: 'Heroic Abilities',
     icon: '🛡️',
     art: 'commanderart/heroics.jpg',
     face: 'commanderart/heroics-face.jpg',
     text: 'Once per enemy turn, you may block an attack on a suspended champion or ally. You take damage equal to the attacker\'s Power, and the saved unit instantly untaps. Evasive attacks still get through.',
+    extraText: 'Once per player turn, when one of your champions or allies attacks, gain 1 Echo.',
   },
   echoes: {
     id: 'echoes',
     name: 'Commander of Echoes',
     ability: 'Echo Retention',
+    extraAbility: 'Leftover Echoes',
+    boxLabel: 'Echo Abilities',
     icon: '⏳',
     art: 'commanderart/echoes.jpg',
     face: 'commanderart/echoes-face.jpg',
     text: 'Once per turn, after you pay for a replace, refund 1 Echo. If the gauge returns to 0 or your side, you keep the turn.',
+    extraText: 'If you pass with 2 or more leftover Echoes, choose to draw 1 card or heal 2 health.',
   },
 };
 
@@ -97,7 +106,9 @@ function newSide(i, cfg) {
     replaced: false,                   // one replace per turn
     commander: cfg.commander || null,
     echoRetained: false,               // Echo Retention spent this turn
+    voidManipUsed: false,              // Void Manipulation spent this player turn
     heroicUsed: false,                 // Heroic Sacrifice spent this enemy turn
+    heroicValorUsed: false,            // Heroic Valor spent this player turn
     bossAbility: cfg.bossAbility || null,
     rootboundUsed: false,              // Rootbound spent this player turn
     phylacteryUsed: false,             // Phylactery spent this battle
@@ -190,7 +201,7 @@ function draw(g, s, n) {
     }
     var c = me.deck.pop();
     if (me.hand.length >= RULES.HAND_MAX) {
-      me.void.push(c);
+      enterVoid(g, s, c);
       log(g, me.name + "'s hand is full: " + CARDS[c.id].name + ' goes to the Void.');
     } else { me.hand.push(c); drawn++; }
   }
@@ -238,6 +249,29 @@ function gainMemory(g, s, n) {
   log(g, g.sides[s].name + ' gains ' + n + ' ' + echoWord(n) + '.');
 }
 
+function enterVoid(g, s, card) {
+  g.sides[s].void.push(card);
+  tryVoidManipulation(g, s);
+}
+
+function tryVoidManipulation(g, s) {
+  var me = g.sides[0];
+  if (g.over || s !== 1 || g.turn !== 0 || me.commander !== 'void' || me.voidManipUsed) return false;
+  me.voidManipUsed = true;
+  gainMemory(g, 0, 1);
+  log(g, 'Void Manipulation gains 1 Echo.');
+  return true;
+}
+
+function tryHeroicValor(g, s) {
+  var me = g.sides[0];
+  if (g.over || s !== 0 || g.turn !== 0 || me.commander !== 'heroics' || me.heroicValorUsed) return false;
+  me.heroicValorUsed = true;
+  gainMemory(g, 0, 1);
+  log(g, 'Heroic Valor gains 1 Echo.');
+  return true;
+}
+
 function destroyChamp(g, s, i) {
   var side = g.sides[s], c = side.field[i];
   if (!c) return;
@@ -247,10 +281,10 @@ function destroyChamp(g, s, i) {
   ev(g, 'destroy', s, i, 0);
   fire(g, s, c, 'onDestroy');
   side.field[i] = null;
-  c.equips.forEach(function (e) { side.void.push(e); });
-  (c.sources || []).forEach(function (e) { side.void.push(e); });   // evolution sources go too
+  c.equips.forEach(function (e) { enterVoid(g, s, e); });
+  (c.sources || []).forEach(function (e) { enterVoid(g, s, e); });   // evolution sources go too
   if (back && side.hand.length < RULES.HAND_MAX) { side.hand.push(c.card); log(g, d.name + ' returns to hand.'); }
-  else side.void.push(c.card);
+  else enterVoid(g, s, c.card);
   if (s === 1 && g.sides[1].bossAbility === 'feast') {
     log(g, "King's Feast: " + g.sides[1].name + ' feasts on the fallen.');
     ev(g, 'bossabil', 1, null, 0, "King's Feast");
@@ -314,6 +348,10 @@ function startTurn(g, s) {
   });
   me.replaced = false;
   me.echoRetained = false;
+  if (s === 0) {
+    me.voidManipUsed = false;
+    me.heroicValorUsed = false;
+  }
   if (s === 0) g.sides[1].rootboundUsed = false;
   if (s === 1) {
     g.sides[0].heroicUsed = false;
@@ -384,7 +422,8 @@ function checkTurn(g) {
 function pass(g, s) {
   if (g.over || g.turn !== s) return false;
   log(g, g.sides[s].name + ' passes. ' + g.sides[opp(s)].name + ' gets ' + RULES.PASS_MEM + ' ' + echoWord(RULES.PASS_MEM) + '.');
-  g.reactMem = s === 0 ? Math.max(0, memOf(g, 0)) : 0;
+  var left = s === 0 ? Math.max(0, memOf(g, 0)) : 0;
+  g.reactMem = (s === 0 && g.sides[0].commander === 'echoes' && left >= 2) ? left : 0;
   g.memory = s === 0 ? -RULES.PASS_MEM : RULES.PASS_MEM;
   checkTurn(g);
   return true;
@@ -422,13 +461,13 @@ function bounceChamp(g, s, i) {
   if (!c) return;
   var d = def(c);
   side.field[i] = null;
-  c.equips.forEach(function (e) { side.void.push(e); });
-  (c.sources || []).forEach(function (e) { side.void.push(e); });
+  c.equips.forEach(function (e) { enterVoid(g, s, e); });
+  (c.sources || []).forEach(function (e) { enterVoid(g, s, e); });
   if (side.hand.length < RULES.HAND_MAX) {
     side.hand.push(c.card);
     log(g, d.name + ' returns to hand.');
   } else {
-    side.void.push(c.card);
+    enterVoid(g, s, c.card);
     log(g, d.name + ' goes to the Void. The hand is full.');
   }
 }
@@ -496,7 +535,7 @@ function playCard(g, s, hi, target) {
   } else {
     var tc = target ? g.sides[target.s].field[target.i] : null;
     d.play(g, s, { target: target, champ: tc });
-    me.void.push(card);
+    enterVoid(g, s, card);
   }
   checkWin(g);
   checkTurn(g);
@@ -612,6 +651,7 @@ function attack(g, s, ci, target, blockIdx, sacrifice) {
   a.suspended = true;
   ev(g, 'suspend', s, ci, 0);
   log(g, def(a).name + ' attacks!');
+  tryHeroicValor(g, s);
   fire(g, s, a, 'onAttack', { target: target });
   if (g.over) return { ok: true };
 
@@ -651,25 +691,21 @@ function commanderHit(g, s, ci) {
   if (dealt > 0) fire(g, s, a, 'onHitCommander', { dmg: dealt });
 }
 
-// Spend leftover memory from a pass on one reaction at the start of the enemy turn.
+// Commander of Echoes may spend 2+ leftover Echoes from a pass at the start of the enemy turn.
 function applyReaction(g, kind) {
   var mem = g.reactMem || 0;
   if (g.over || g.turn !== 1) return false;
-  if (kind === 'ward' && mem >= 2) {
-    g.reactMem -= 2;
-    setWard(g, 0);
-    return true;
-  }
-  if (kind === 'draw' && mem >= 2) {
+  if (g.sides[0].commander !== 'echoes' || mem < 2) return false;
+  if (kind === 'draw') {
     g.reactMem -= 2;
     draw(g, 0, 1);
+    log(g, g.sides[0].name + ' spends leftover Echoes to draw 1 card.');
     return true;
   }
-  if (kind === 'brace' && mem >= 1) {
-    g.reactMem -= 1;
-    g.sides[0].brace = 3;
-    ev(g, 'wardup', 0, null, 0);
-    log(g, g.sides[0].name + ' braces: the next hit is reduced by 3.');
+  if (kind === 'heal') {
+    g.reactMem -= 2;
+    heal(g, 0, 2);
+    log(g, g.sides[0].name + ' spends leftover Echoes to heal 2 health.');
     return true;
   }
   return false;

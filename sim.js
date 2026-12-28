@@ -32,7 +32,8 @@ function enemyCfg(key, scale) {
   return { name: e.name, icon: e.icon, life, maxLife: life, aggr: e.aggr, deck: e.deck.map(mkInst), bossAbility: ab ? ab.id : null };
 }
 function playerCfg(deckIds, life, maxLife) {
-  return { name: 'You', icon: '🧙', life: life || 50, maxLife: maxLife || 50, aggr: 1.0, deck: deckIds.map(mkInst) };
+  const start = RUN.START_LIFE;
+  return { name: 'You', icon: '🧙', life: life || start, maxLife: maxLife || start, aggr: 1.0, deck: deckIds.map(mkInst) };
 }
 
 const RV = { rare: 3, uncommon: 2, common: 1 };
@@ -107,7 +108,7 @@ if (mode === 'run') {
   });
 } else {
   const N = +mode || 100;
-  console.log('Starting decks (AI pilot), ' + N + ' games per line, 60 life. Enemy life scaling not applied.');
+  console.log('Starting decks (AI pilot), ' + N + ' games per line, ' + RUN.START_LIFE + ' life. Enemy life scaling not applied.');
   console.log('tier   enemy                         ' + lines.map(l => l.padEnd(9)).join('') + ' avg   turns');
   Object.keys(ENEMIES).forEach(key => {
     const rates = [];
@@ -115,7 +116,7 @@ if (mode === 'run') {
     lines.forEach(line => {
       let wins = 0;
       for (let i = 0; i < N; i++) {
-        const g = runGame(playerCfg(startDeckFor(line)), enemyCfg(key));
+        const g = runGame(playerCfg(startDeckFor(line), RUN.START_LIFE, RUN.START_LIFE), enemyCfg(key));
         if (g.winner === 0) wins++;
         turns += g.turnNo; total++;
       }

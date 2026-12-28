@@ -42,13 +42,13 @@ var MUSIC = (function () {
   }
 
   function isMuted() {
-    return typeof SFX !== 'undefined' && SFX.muted();
+    return typeof SFX !== 'undefined' && (SFX.muted() || SFX.musicVolume() <= 0);
   }
 
   function musicVolume() {
     if (typeof SFX === 'undefined') return 0.55;
-    if (SFX.muted()) return 0;
-    return 0.55 * SFX.volume();
+    if (SFX.muted() || SFX.musicVolume() <= 0) return 0;
+    return 0.55 * SFX.musicVolume();
   }
 
   function applyAudio(audio) {

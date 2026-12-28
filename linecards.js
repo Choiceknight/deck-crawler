@@ -118,7 +118,7 @@ lineRewardCard('mag_mirror', 'mage', 'champion', { name: 'Mirror Adept', cost: 2
 
 /* ===== Shinobi: Reno. Evasive strikers and burst damage. ===== */
 lineRewardCard('shi_initiate', 'shinobi', 'champion', { name: 'Night Initiate', cost: 1, power: 2, icon: '🌑', keywords: ['evasive'],
-  text: '' });
+  text: 'On play: deal 2 damage to the enemy commander.', onPlay: function (g, s) { dealCommander(g, opp(s), 2); } });
 lineRewardCard('shi_night', 'shinobi', 'champion', { name: 'Nightblade', cost: 2, power: 3, icon: '🗡️', keywords: ['evasive'],
   text: 'When it damages the commander: draw 1 card.', onHitCommander: function (g, s) { draw(g, s, 1); } });
 lineRewardCard('shi_needle', 'shinobi', 'champion', { name: 'Needle Adept', cost: 3, power: 3, icon: '🪡', keywords: ['evasive'],
@@ -129,7 +129,7 @@ lineRewardCard('shi_shade', 'shinobi', 'champion', { name: 'Shade Dancer', cost:
 lineRewardCard('shi_widow', 'shinobi', 'champion', { name: 'Widow Fang', cost: 4, power: 5, icon: '🕷️', keywords: ['evasive'],
   text: 'When it damages the commander: deal 3 more damage.',
   onHitCommander: function (g, s) { dealCommander(g, opp(s), 3); } });
-lineRewardCard('shi_blade', 'shinobi', 'champion', { name: 'Moon Blade', cost: 5, power: 6, icon: '🌙',
+lineRewardCard('shi_blade', 'shinobi', 'champion', { name: 'Moon Blade', cost: 5, power: 7, icon: '🌙',
   text: 'On attack: deal 4 damage to the enemy commander.', onAttack: function (g, s) { dealCommander(g, opp(s), 4); } });
 lineRewardCard('shi_phantom', 'shinobi', 'champion', { name: 'Phantom Walker', cost: 6, power: 7, icon: '🌫️', keywords: ['evasive'],
   text: 'When it damages the commander: draw 1 card and deal 3 more damage.',
