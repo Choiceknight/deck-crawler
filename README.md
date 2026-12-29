@@ -17,6 +17,7 @@ Open `index.html` in a modern browser (Chrome, Edge or Firefox). No install or b
 - Click one of your champions, then "Attack", then pick a target. New champions have summoning sickness.
 - Press **E** to pass the turn. Hover a card to read it, right-click to inspect it.
 - Campfires let you Rest, Recruit (pick 2 of 5 cards) or Purge. Act 1 is a longer map, with extra fights plus an extra shop, event, and campfire. Each act ends with a boss. Bosses have a unique ability shown under their portrait; a banner announces it when it activates.
+- Each act has its own opponents. Act 1 is mountain packs, Act 2 is the whispering wood, Act 3 is the crypt, and Act 4 is the dragon peak. The same opponent does not appear twice in a row on a path.
 
 ## Files
 

@@ -314,6 +314,30 @@ ART.x_ogre = fullArt(cave, `<path d="M124 78 Q116 24 180 18 Q244 24 236 80 Q220 
 ART.x_warlord = fullArt(firebg, `<path d="M112 70 Q104 16 164 12 Q224 16 216 74 Q200 116 164 122 Q128 116 112 70 Z" fill="#b08958" stroke="${INK}" stroke-width="2.6"/><ellipse cx="164" cy="136" rx="80" ry="40" fill="#8a4030" stroke="${INK}" stroke-width="2.6"/>${eye(142, 64, '#f2c14e', -4)}${eye(186, 64, '#f2c14e', 4)}` + sword(300, 140, 12, '#f7fbff'));
 ART.x_lich = person(cave, { skin: '#d5d0c4', hair: '#efe6d2', eye: '#7dcea0', hairStyle: 'hood', hood: '#2a3148', cloth: '#2a3148', weapon: staff(300, 158, '#7dcea0') });
 ART.x_whelp = wideArt(firebg, `<ellipse cx="164" cy="108" rx="104" ry="42" fill="#c45028" stroke="${INK}" stroke-width="2.6"/><circle cx="266" cy="74" r="36" fill="#d06438" stroke="${INK}" stroke-width="2.6"/><circle cx="278" cy="66" r="6" fill="#f2c14e" stroke="${INK}" stroke-width="1.4"/><path d="M108 94 Q54 46 40 98" fill="#e07040" stroke="${INK}" stroke-width="2.4"/>`);
+ART.x_wolfpup = fullArt(sky('#8eb7e6', '#d7e4c8', ground('#c8d4e0')), `<ellipse cx="176" cy="108" rx="70" ry="36" fill="#8a8f98" stroke="${INK}" stroke-width="2.4"/><circle cx="236" cy="78" r="28" fill="#9aa0a8" stroke="${INK}" stroke-width="2.4"/>${eye(228, 74, '#f2c14e', -4)}${eye(248, 74, '#f2c14e', 4)}`);
+ART.x_direwolf = fullArt(sky('#8eb7e6', '#d7e4c8', ground('#c8d4e0')), `<ellipse cx="168" cy="112" rx="86" ry="40" fill="#6a7078" stroke="${INK}" stroke-width="2.4"/><circle cx="246" cy="74" r="32" fill="#7a8088" stroke="${INK}" stroke-width="2.4"/>${eye(236, 70, '#f2c14e', -4)}${eye(258, 70, '#f2c14e', 4)}<path d="M250 92 L268 108" stroke="${INK}" stroke-width="2.4"/>`);
+ART.x_kobold = fullArt(cave, `<ellipse cx="176" cy="112" rx="64" ry="40" fill="#c4843a" stroke="${INK}" stroke-width="2.4"/><circle cx="176" cy="70" r="34" fill="#d4944a" stroke="${INK}" stroke-width="2.4"/>${eye(164, 66, '#f2c14e', -4)}${eye(188, 66, '#f2c14e', 4)}`);
+ART.x_miner = fullArt(cave, `<ellipse cx="176" cy="112" rx="64" ry="40" fill="#b87830" stroke="${INK}" stroke-width="2.4"/><circle cx="176" cy="70" r="34" fill="#d4944a" stroke="${INK}" stroke-width="2.4"/>${eye(164, 66, '#f2c14e', -4)}${eye(188, 66, '#f2c14e', 4)}<rect x="158" y="28" width="36" height="16" rx="4" fill="#6a4328" stroke="${INK}" stroke-width="2"/>`);
+ART.x_spiderling = fullArt(night, `<ellipse cx="180" cy="96" rx="48" ry="36" fill="#6a3a88" stroke="${INK}" stroke-width="2.4"/>${eye(164, 92, '#7dcea0', -4)}${eye(196, 92, '#7dcea0', 4)}`);
+ART.x_spider = fullArt(night, `<ellipse cx="180" cy="100" rx="70" ry="44" fill="#5a2a78" stroke="${INK}" stroke-width="2.4"/>${eye(160, 94, '#7dcea0', -4)}${eye(200, 94, '#7dcea0', 4)}<path d="M150 118 L128 148 M210 118 L232 148" stroke="${INK}" stroke-width="3"/>`);
+ART.x_weaver = fullArt(night, `<ellipse cx="180" cy="100" rx="62" ry="40" fill="#6a4a28" stroke="${INK}" stroke-width="2.4"/>${eye(164, 94, '#f2c14e', -4)}${eye(196, 94, '#f2c14e', 4)}<path d="M80 40 Q180 20 280 50" fill="none" stroke="#f0d48a" stroke-width="3"/>`);
+ART.x_thornling = fullArt(swamp, `<ellipse cx="180" cy="108" rx="54" ry="42" fill="#4a6a32" stroke="${INK}" stroke-width="2.4"/>${eye(164, 100, '#c9b6ff', -4)}${eye(196, 100, '#c9b6ff', 4)}<path d="M150 70 L140 40 M210 70 L222 38" stroke="#6a8a42" stroke-width="4"/>`);
+ART.x_thornbeast = fullArt(swamp, `<ellipse cx="180" cy="112" rx="78" ry="48" fill="#3f5a28" stroke="${INK}" stroke-width="2.4"/>${eye(160, 96, '#f2c14e', -4)}${eye(200, 96, '#f2c14e', 4)}<path d="M120 70 L108 28 M240 70 L254 26" stroke="#6a8a42" stroke-width="5"/>`);
+ART.x_owlcub = fullArt(night, `<ellipse cx="180" cy="112" rx="58" ry="40" fill="#8a6840" stroke="${INK}" stroke-width="2.4"/><circle cx="180" cy="70" r="36" fill="#a07848" stroke="${INK}" stroke-width="2.4"/>${eye(164, 68, '#f2c14e', -4)}${eye(196, 68, '#f2c14e', 4)}`);
+ART.x_owlbear = fullArt(night, `<ellipse cx="180" cy="118" rx="78" ry="46" fill="#6a4a28" stroke="${INK}" stroke-width="2.4"/><circle cx="180" cy="68" r="40" fill="#8a6840" stroke="${INK}" stroke-width="2.4"/>${eye(162, 66, '#f2c14e', -4)}${eye(198, 66, '#f2c14e', 4)}`);
+ART.x_wight = person(cave, { skin: '#c8c2b4', hair: '#2a3148', eye: '#7dcea0', hairStyle: 'hood', hood: '#2a3148', cloth: '#3a4158', weapon: sword(300, 148, 12, '#d5dbe6') });
+ART.x_cryptwraith = fullArt(cave, `<path d="M180 28 C120 48 108 120 180 150 C252 120 240 48 180 28 Z" fill="#7dcea0" opacity=".7" stroke="${INK}" stroke-width="2.4"/>${eye(164, 78, '#eef4fb', -4)}${eye(196, 78, '#eef4fb', 4)}`);
+ART.x_ghoul = person(cave, { skin: '#8a9a78', hair: '#3a4030', eye: '#f2c14e', hairStyle: 'short', cloth: '#3a4030' });
+ART.x_ghoulking = person(cave, { skin: '#8a9a78', hair: '#d9d0c0', eye: '#c9b6ff', hairStyle: 'short', cloth: '#2a2438', weapon: staff(300, 158, '#c9b6ff') });
+ART.x_firedrake = wideArt(firebg, `<ellipse cx="164" cy="108" rx="104" ry="42" fill="#c45028" stroke="${INK}" stroke-width="2.6"/><circle cx="266" cy="74" r="36" fill="#d06438" stroke="${INK}" stroke-width="2.6"/><circle cx="278" cy="66" r="6" fill="#f2c14e" stroke="${INK}" stroke-width="1.4"/><path d="M108 94 Q54 46 40 98" fill="#e07040" stroke="${INK}" stroke-width="2.4"/>`);
+ART.x_scaleacolyte = person(firebg, { skin: '#c47858', hair: '#2a1c18', eye: '#f2c14e', hairStyle: 'hood', hood: '#8a2030', cloth: '#8a2030' });
+ART.x_scaleknight = person(firebg, { skin: '#c47858', hair: '#2a1c18', eye: '#f2c14e', hairStyle: 'short', cloth: '#8a2030', weapon: shield(300, 110, '#c45028') });
+ART.x_harpy = fullArt(night, `<ellipse cx="180" cy="108" rx="40" ry="36" fill="#6a5a48" stroke="${INK}" stroke-width="2.4"/><circle cx="180" cy="64" r="28" fill="#c4a888" stroke="${INK}" stroke-width="2.4"/>${eye(168, 62, '#f2c14e', -4)}${eye(192, 62, '#f2c14e', 4)}<path d="M140 90 Q80 70 70 120 M220 90 Q280 70 290 120" fill="#4a4038" stroke="${INK}" stroke-width="2.2"/>`);
+ART.x_harpyqueen = fullArt(night, `<ellipse cx="180" cy="108" rx="42" ry="38" fill="#5a4a38" stroke="${INK}" stroke-width="2.4"/><circle cx="180" cy="62" r="30" fill="#c4a888" stroke="${INK}" stroke-width="2.4"/>${eye(168, 60, '#f2c14e', -4)}${eye(192, 60, '#f2c14e', 4)}<path d="M150 28 L180 8 L210 28 Z" fill="#f2c14e" stroke="${INK}" stroke-width="2"/>`);
+ART.x_broodmother = fullArt(night, `<ellipse cx="180" cy="104" rx="86" ry="52" fill="#5a2a78" stroke="${INK}" stroke-width="2.6"/>${eye(156, 96, '#7dcea0', -4)}${eye(204, 96, '#7dcea0', 4)}<path d="M140 128 L112 156 M220 128 L248 156" stroke="${INK}" stroke-width="3.2"/>`);
+ART.x_graveknight = person(cave, { skin: '#c8c2b4', hair: '#1c1a22', eye: '#7dcea0', hairStyle: 'hood', hood: '#1c2438', cloth: '#2a3148', weapon: sword(300, 148, 8, '#7dcea0') });
+ART.x_wyvern = wideArt(sky('#4a5568', '#8a93a0'), `<ellipse cx="164" cy="108" rx="104" ry="42" fill="#6a7a48" stroke="${INK}" stroke-width="2.6"/><circle cx="266" cy="74" r="36" fill="#7a8a52" stroke="${INK}" stroke-width="2.6"/><circle cx="278" cy="66" r="6" fill="#f2c14e" stroke="${INK}" stroke-width="1.4"/><path d="M108 94 Q54 46 40 98" fill="#8a9a62" stroke="${INK}" stroke-width="2.4"/>`);
+ART.x_elderdrake = wideArt(firebg, `<ellipse cx="154" cy="112" rx="116" ry="44" fill="#a83828" stroke="${INK}" stroke-width="2.4"/><circle cx="272" cy="68" r="38" fill="#c45028" stroke="${INK}" stroke-width="2.4"/><circle cx="286" cy="60" r="7" fill="#f2c14e"/><path d="M86 94 Q36 46 30 100" fill="#d06438" stroke="${INK}" stroke-width="2.2"/>`);
 
 ART.pal_squire = person(holy, { hair: '#c4a06a', hairHi: '#efe0b8', eye: '#3d6ea8', hairStyle: 'short', cloth: '#f4f0ea', trim: '#f2c14e', weapon: shield(292, 116, '#f0d48a') });
 ART.pal_cleric = person(holy, { hair: '#e8d2a8', hairHi: '#fff4dc', hairStyle: 'long', eye: '#3d8a6a', cloth: '#fffaf0', trim: '#f2c14e', weapon: staff(300, 158, '#ffe08a') });
@@ -388,6 +412,20 @@ function portraitMarkup(key) {
     witch: { bg: '#3d5a48', face: { skin: '#f6d2b8', skinShadow: '#e4b49a', hair: '#3d6a48', hairHi: '#7dcea0', eye: '#c9b6ff', hairStyle: 'long' }, cloth: '#2f5a40' },
     lichking: { bg: '#1c2438', face: { skin: '#e6e0d4', skinShadow: '#c8c2b4', hair: '#f4efe4', eye: '#7dcea0', hairStyle: 'hood', hood: '#1c2438' }, cloth: '#1c2438' },
     dragon: { bg: '#4a1d18', face: { skin: '#c45028', skinShadow: '#8a3020', hair: '#8a2030', eye: '#f2c14e', hairStyle: 'spiky' }, cloth: '#8a2030' },
+    wolves: { bg: '#8eb7e6', face: { skin: '#8a8f98', skinShadow: '#6a7078', hair: '#5a6068', eye: '#f2c14e', hairStyle: 'short' }, cloth: '#6a7078' },
+    kobolds: { bg: '#4a1d18', face: { skin: '#d4944a', skinShadow: '#b87830', hair: '#8a4a20', eye: '#f2c14e', hairStyle: 'short' }, cloth: '#6a4328' },
+    spiders: { bg: '#2a2438', face: { skin: '#5a2a78', skinShadow: '#3a1a58', hair: '#3a1a58', eye: '#7dcea0', hairStyle: 'short' }, cloth: '#3a1a58' },
+    thornkin: { bg: '#3d5a48', face: { skin: '#6a5a38', skinShadow: '#4a3a28', hair: '#3f5a28', eye: '#f2c14e', hairStyle: 'short' }, cloth: '#3f5a28' },
+    owlbears: { bg: '#1b2744', face: { skin: '#8a6840', skinShadow: '#6a4a28', hair: '#5a4030', eye: '#f2c14e', hairStyle: 'short' }, cloth: '#6a4a28' },
+    wights: { bg: '#1c2438', face: { skin: '#c8c2b4', skinShadow: '#a8a294', hair: '#2a3148', eye: '#7dcea0', hairStyle: 'hood', hood: '#2a3148' }, cloth: '#2a3148' },
+    ghouls: { bg: '#2a2438', face: { skin: '#8a9a78', skinShadow: '#6a7a58', hair: '#3a4030', eye: '#f2c14e', hairStyle: 'short' }, cloth: '#3a4030' },
+    drakes: { bg: '#4a1d18', face: { skin: '#c45028', skinShadow: '#8a3020', hair: '#8a2030', eye: '#f2c14e', hairStyle: 'spiky' }, cloth: '#8a2030' },
+    scaleborn: { bg: '#4a1d18', face: { skin: '#c47858', skinShadow: '#a45a40', hair: '#2a1c18', eye: '#f2c14e', hairStyle: 'short' }, cloth: '#8a2030' },
+    harpies: { bg: '#1b2744', face: { skin: '#c4a888', skinShadow: '#a48868', hair: '#2a2438', eye: '#f2c14e', hairStyle: 'long' }, cloth: '#4a4038' },
+    broodmother: { bg: '#2a2438', face: { skin: '#5a2a78', skinShadow: '#3a1a58', hair: '#3a1a58', eye: '#7dcea0', hairStyle: 'short' }, cloth: '#3a1a58' },
+    graveknight: { bg: '#1c2438', face: { skin: '#c8c2b4', skinShadow: '#a8a294', hair: '#1c1a22', eye: '#7dcea0', hairStyle: 'hood', hood: '#1c2438' }, cloth: '#2a3148' },
+    wyvern: { bg: '#4a5568', face: { skin: '#6a7a48', skinShadow: '#4a5a30', hair: '#5a6a38', eye: '#f2c14e', hairStyle: 'spiky' }, cloth: '#4a5a30' },
+    elderdrake: { bg: '#4a1d18', face: { skin: '#a83828', skinShadow: '#8a2030', hair: '#8a2030', eye: '#f2c14e', hairStyle: 'spiky' }, cloth: '#8a2030' },
   };
   const p = frames[key] || frames.you;
   const id = 'psky' + (++GRAD);
@@ -407,10 +445,18 @@ var BETA_ART = {
   shi_execute: 1, shi_hunter: 1, shi_mark: 1, shi_wire: 1
 };
 
+var NEW_ART = {
+  x_wolfpup: 1, x_direwolf: 1, x_kobold: 1, x_miner: 1, x_spiderling: 1, x_spider: 1, x_weaver: 1,
+  x_thornling: 1, x_thornbeast: 1, x_owlcub: 1, x_owlbear: 1, x_wight: 1, x_cryptwraith: 1,
+  x_ghoul: 1, x_ghoulking: 1, x_firedrake: 1, x_scaleacolyte: 1, x_scaleknight: 1, x_harpy: 1,
+  x_harpyqueen: 1, x_broodmother: 1, x_graveknight: 1, x_wyvern: 1, x_elderdrake: 1
+};
+
 function cardArtSrc(id) {
   var d = CARDS[id];
   if (BETA_ART[id]) return 'betaartwork/' + id + '.jpg';
   if (d && d.lineReward) return 'linecards/' + id + '.jpg';
+  if (NEW_ART[id]) return 'newart1/' + id + '.jpg';
   return 'art/' + id + '.jpg';
 }
 
@@ -418,8 +464,14 @@ function cardArtSVG(id) {
   return `<img class="illust" src="${cardArtSrc(id)}" alt="" draggable="false" data-id="${id}" onerror="artImgFallback(this)">`;
 }
 
+var NEW_PORTRAITS = {
+  wolves: 1, kobolds: 1, spiders: 1, thornkin: 1, owlbears: 1, wights: 1, ghouls: 1,
+  drakes: 1, scaleborn: 1, harpies: 1, broodmother: 1, graveknight: 1, wyvern: 1, elderdrake: 1
+};
+
 function portraitSVG(key) {
-  return `<img class="illust" src="art/p-${key}.jpg" alt="" data-kind="p" data-id="${key}" onerror="artImgFallback(this)">`;
+  var src = NEW_PORTRAITS[key] ? 'newart1/p-' + key + '.jpg' : 'art/p-' + key + '.jpg';
+  return `<img class="illust" src="${src}" alt="" data-kind="p" data-id="${key}" onerror="artImgFallback(this)">`;
 }
 
 function commanderArtSrc(id) {

@@ -603,6 +603,7 @@ body.carddrag .hand .hc:hover { transform: none; }
 #log::-webkit-scrollbar-thumb { background: #3a3156; border-radius: 8px; border: 1px solid rgba(8,6,16,.72); }
 #log::-webkit-scrollbar-thumb:hover { background: #4a3f6c; }
 #log .turnline { color: var(--gold); margin-top: 4px; }
+#log .abilityline { color: var(--red); }
 
 /* Attack arrow overlay: sits above the whole board (and modals) and never takes clicks */
 #fx-layer { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 80; overflow: visible; }

@@ -136,7 +136,7 @@ function newGame(playerCfg, enemyCfg) {
 
 /* ---------- helpers ---------- */
 function opp(s) { return 1 - s; }
-function log(g, msg) { g.log.push(msg); if (g.log.length > 80) g.log.shift(); }
+function log(g, msg, kind) { g.log.push(kind ? { msg: msg, kind: kind } : msg); if (g.log.length > 80) g.log.shift(); }
 function ev(g, type, side, idx, amount, text) {
   g.events.push({ type: type, side: side, idx: idx, amount: amount, text: text });
 }
@@ -259,7 +259,7 @@ function tryVoidManipulation(g, s) {
   if (g.over || s !== 1 || g.turn !== 0 || me.commander !== 'void' || me.voidManipUsed) return false;
   me.voidManipUsed = true;
   gainMemory(g, 0, 1);
-  log(g, 'Void Manipulation gains 1 Echo.');
+  log(g, 'Void Manipulation gains 1 Echo.', 'ability');
   return true;
 }
 
@@ -268,7 +268,7 @@ function tryHeroicValor(g, s) {
   if (g.over || s !== 0 || g.turn !== 0 || me.commander !== 'heroics' || me.heroicValorUsed) return false;
   me.heroicValorUsed = true;
   gainMemory(g, 0, 1);
-  log(g, 'Heroic Valor gains 1 Echo.');
+  log(g, 'Heroic Valor gains 1 Echo.', 'ability');
   return true;
 }
 
@@ -286,7 +286,7 @@ function destroyChamp(g, s, i) {
   if (back && side.hand.length < RULES.HAND_MAX) { side.hand.push(c.card); log(g, d.name + ' returns to hand.'); }
   else enterVoid(g, s, c.card);
   if (s === 1 && g.sides[1].bossAbility === 'feast') {
-    log(g, "King's Feast: " + g.sides[1].name + ' feasts on the fallen.');
+    log(g, "King's Feast: " + g.sides[1].name + ' feasts on the fallen.', 'ability');
     ev(g, 'bossabil', 1, null, 0, "King's Feast");
     heal(g, 1, 2);
   }
@@ -319,7 +319,7 @@ function tryPhylactery(g) {
     me.void = [];
     ev(g, 'shuffle', 1, null, me.deck.length);
   }
-  log(g, 'Phylactery returns ' + me.name + ' at 40 life and shuffles the Void into the deck (' + me.deck.length + ' cards).');
+  log(g, 'Phylactery returns ' + me.name + ' at 40 life and shuffles the Void into the deck (' + me.deck.length + ' cards).', 'ability');
   ev(g, 'heal', 1, null, 40);
   ev(g, 'bossabil', 1, null, 0, 'Phylactery');
   return true;
@@ -587,7 +587,7 @@ function applyEchoRetention(g, s) {
   if (s !== 0 || me.commander !== 'echoes' || me.echoRetained) return false;
   me.echoRetained = true;
   gainMemory(g, s, 1);
-  log(g, 'Echo Retention refunds 1 Echo.');
+  log(g, 'Echo Retention refunds 1 Echo.', 'ability');
   return true;
 }
 
@@ -598,7 +598,7 @@ function applyRootbound(g, s, slot) {
   c.rootLock = true;
   c.rootLockTurn = g.turnNo;
   suspendChamp(g, 0, slot);
-  log(g, 'Rootbound suspends ' + def(c).name + ' until the end of your next turn.');
+  log(g, 'Rootbound suspends ' + def(c).name + ' until the end of your next turn.', 'ability');
   ev(g, 'bossabil', 1, slot, 0, 'Rootbound');
   return true;
 }
@@ -612,7 +612,7 @@ function useImperialDecree(g, s) {
   if (!canImperialDecree(g, s)) return false;
   spend(g, s, 2);
   g.sides[1].decreeUsed = true;
-  log(g, g.sides[1].name + ' uses Imperial Decree.');
+  log(g, g.sides[1].name + ' uses Imperial Decree.', 'ability');
   ev(g, 'bossabil', 1, null, 0, 'Imperial Decree');
   dealCommander(g, 0, 3);
   checkTurn(g);
@@ -633,7 +633,7 @@ function takeVoidAffection(g, s, idx) {
   me.hand.push(card);
   me.deck = shuffleArr(me.deck.concat(me.void));
   me.void = [];
-  log(g, 'Void Affection returns ' + CARDS[card.id].name + ' to hand and shuffles the Void back into the deck (' + me.deck.length + ' cards).');
+  log(g, 'Void Affection returns ' + CARDS[card.id].name + ' to hand and shuffles the Void back into the deck (' + me.deck.length + ' cards).', 'ability');
   ev(g, 'draw', s, null, 1);
   ev(g, 'shuffle', s, null, me.deck.length);
   return true;
@@ -660,7 +660,7 @@ function attack(g, s, ci, target, blockIdx, sacrifice) {
       var saved = g.sides[d].field[target.idx];
       g.sides[d].heroicUsed = true;
       saved.suspended = false;
-      log(g, g.sides[d].name + ' uses Heroic Sacrifice to save ' + def(saved).name + '.');
+      log(g, g.sides[d].name + ' uses Heroic Sacrifice to save ' + def(saved).name + '.', 'ability');
       ev(g, 'heroic', d, target.idx, 0);
       commanderHit(g, s, ci);
     } else {
@@ -699,13 +699,13 @@ function applyReaction(g, kind) {
   if (kind === 'draw') {
     g.reactMem -= 2;
     draw(g, 0, 1);
-    log(g, g.sides[0].name + ' spends leftover Echoes to draw 1 card.');
+    log(g, g.sides[0].name + ' spends leftover Echoes to draw 1 card.', 'ability');
     return true;
   }
   if (kind === 'heal') {
     g.reactMem -= 2;
     heal(g, 0, 2);
-    log(g, g.sides[0].name + ' spends leftover Echoes to heal 2 health.');
+    log(g, g.sides[0].name + ' spends leftover Echoes to heal 2 health.', 'ability');
     return true;
   }
   return false;

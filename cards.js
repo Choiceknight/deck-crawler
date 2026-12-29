@@ -128,6 +128,54 @@ enemyCard('x_warlord', { name: 'Ogre Warlord',  cost: 6, power: 9, icon: '😈',
 enemyCard('x_lich',    { name: 'Lich',          cost: 5, power: 5, icon: '☠️', text: 'On play: destroy the weakest enemy champion or ally.',
                          onPlay: (g, s) => { const w = weakestChamp(g, opp(s)); if (w) destroyChamp(g, opp(s), w.i); } });
 enemyCard('x_whelp',   { name: 'Dragon Whelp',  cost: 3, power: 4, icon: '🦎', keywords: ['evasive'], text: '' });
+enemyCard('x_wolfpup', { name: 'Wolf Pup', cost: 1, power: 2, icon: '🐺', keywords: ['evasive'], text: '' });
+enemyCard('x_direwolf',{ name: 'Dire Wolf', cost: 3, power: 4, icon: '🐺', text: 'On attack: draw 1 card.',
+                         onAttack: (g, s) => draw(g, s, 1) });
+enemyCard('x_kobold',  { name: 'Kobold', cost: 1, power: 2, icon: '⛏️', text: '' });
+enemyCard('x_miner',   { name: 'Kobold Miner', cost: 2, power: 3, icon: '⛏️', text: 'On play: draw 1 card.',
+                         onPlay: (g, s) => draw(g, s, 1) });
+enemyCard('x_spiderling', { name: 'Spiderling', cost: 1, power: 2, icon: '🕷️', text: '' });
+enemyCard('x_spider',  { name: 'Giant Spider', cost: 2, power: 3, icon: '🕷️', keywords: ['evasive'], text: '' });
+enemyCard('x_weaver',  { name: 'Web Weaver', cost: 3, power: 3, icon: '🕸️',
+                         text: 'On play: suspend the weakest enemy champion or ally.',
+                         onPlay: (g, s) => { const w = weakestChamp(g, opp(s)); if (w) suspendChamp(g, opp(s), w.i); } });
+enemyCard('x_thornling', { name: 'Thornling', cost: 1, power: 2, icon: '🌿', text: '' });
+enemyCard('x_thornbeast', { name: 'Thornbeast', cost: 3, power: 4, icon: '🌳', keywords: ['guard'],
+                         text: 'When destroyed: heal your commander 3.', onDestroy: (g, s) => heal(g, s, 3) });
+enemyCard('x_owlcub',  { name: 'Owlbear Cub', cost: 2, power: 3, icon: '🐻', text: '' });
+enemyCard('x_owlbear', { name: 'Owlbear', cost: 4, power: 6, icon: '🐻',
+                         text: 'On attack: deal 2 damage to the enemy commander.',
+                         onAttack: (g, s) => dealCommander(g, opp(s), 2) });
+enemyCard('x_wight',   { name: 'Crypt Wight', cost: 2, power: 3, icon: '👻', keywords: ['return'],
+                         text: 'When destroyed: return to your hand.' });
+enemyCard('x_cryptwraith', { name: 'Crypt Wraith', cost: 3, power: 3, icon: '👻', keywords: ['evasive'], text: '' });
+enemyCard('x_ghoul',   { name: 'Ghoul', cost: 2, power: 3, icon: '🧟', text: 'When destroyed: draw 1 card.',
+                         onDestroy: (g, s) => draw(g, s, 1) });
+enemyCard('x_ghoulking', { name: 'Ghoul King', cost: 4, power: 5, icon: '🧟',
+                         text: 'On play: deal 2 damage to the enemy commander.',
+                         onPlay: (g, s) => dealCommander(g, opp(s), 2) });
+enemyCard('x_firedrake', { name: 'Fire Drake', cost: 3, power: 4, icon: '🐲', keywords: ['evasive'],
+                         text: 'On play: deal 2 damage to the enemy commander.',
+                         onPlay: (g, s) => dealCommander(g, opp(s), 2) });
+enemyCard('x_scaleacolyte', { name: 'Scale Acolyte', cost: 2, power: 2, icon: '🔱',
+                         text: 'On play: your commander is immune to damage until your next turn.',
+                         onPlay: (g, s) => setWard(g, s) });
+enemyCard('x_scaleknight', { name: 'Scale Knight', cost: 4, power: 6, icon: '🐲', keywords: ['guard'], text: '' });
+enemyCard('x_harpy',   { name: 'Harpy', cost: 2, power: 3, icon: '🦅', keywords: ['evasive'], text: '' });
+enemyCard('x_harpyqueen', { name: 'Harpy Queen', cost: 4, power: 4, icon: '🦅', keywords: ['evasive'],
+                         text: 'On attack: deal 2 damage to the enemy commander.',
+                         onAttack: (g, s) => dealCommander(g, opp(s), 2) });
+enemyCard('x_broodmother', { name: 'Broodmother', cost: 5, power: 6, icon: '🕷️',
+                         text: 'On play: suspend the weakest enemy champion or ally.',
+                         onPlay: (g, s) => { const w = weakestChamp(g, opp(s)); if (w) suspendChamp(g, opp(s), w.i); } });
+enemyCard('x_graveknight', { name: 'Grave Knight', cost: 5, power: 7, icon: '⚰️', keywords: ['guard', 'return'],
+                         text: 'When destroyed: return to your hand.' });
+enemyCard('x_wyvern',  { name: 'Peak Wyvern', cost: 5, power: 7, icon: '🐉', keywords: ['evasive'],
+                         text: 'On attack: deal 3 damage to the enemy commander.',
+                         onAttack: (g, s) => dealCommander(g, opp(s), 3) });
+enemyCard('x_elderdrake', { name: 'Elder Drake', cost: 6, power: 8, icon: '🐉',
+                         text: 'On play: deal 3 damage to the enemy commander.',
+                         onPlay: (g, s) => dealCommander(g, opp(s), 3) });
 
 /* ---------------- Evolution lines (starter champions) ----------------
    At the start of a run you pick one line; its Rookie, Elite and Hero ALL go into your deck.
@@ -299,6 +347,34 @@ var ENEMIES = {
               deck: deckOf({ x_ogre: 4, x_warlord: 1, captain: 3, knight: 3, dragonk: 1, sword: 2, cry: 2, flame: 1, heal: 1, shield: 2 }) },
   lich:     { name: 'The Lich', icon: '☠️', life: 54, aggr: 1.6, tier: 'elite',
               deck: deckOf({ x_lich: 3, x_necro: 2, x_skel: 3, x_archer: 2, assassin: 2, bolt: 2, smite: 2, recall: 1, barrier: 1, archmage: 1, study: 1 }) },
+  wolves:   { name: 'Mountain Wolves', icon: '🐺', life: 28, aggr: 1.4, tier: 'easy',
+              deck: deckOf({ x_wolfpup: 4, x_direwolf: 3, scout: 2, duelist: 2, cry: 2, torch: 2, heal: 1, study: 1, rat: 2, sword: 1 }) },
+  kobolds:  { name: 'Kobold Miners', icon: '⛏️', life: 27, aggr: 1.2, tier: 'easy',
+              deck: deckOf({ x_kobold: 5, x_miner: 3, rat: 2, torch: 2, squire: 2, sword: 2, cry: 1, heal: 1, study: 1, bolt: 1 }) },
+  spiders:  { name: 'Giant Spiders', icon: '🕷️', life: 34, aggr: 1.2, tier: 'hard',
+              deck: deckOf({ x_spiderling: 4, x_spider: 3, x_weaver: 2, assassin: 2, shackle: 2, cloak: 1, bolt: 1, heal: 1, study: 2, duelist: 2 }) },
+  thornkin: { name: 'Thornkin Grove', icon: '🌳', life: 35, aggr: 0.9, tier: 'hard',
+              deck: deckOf({ x_thornling: 4, x_thornbeast: 3, shield: 2, warden: 2, heal: 2, barrier: 1, mystic: 2, study: 1, knight: 2, bigheal: 1 }) },
+  owlbears: { name: 'Owlbear Pack', icon: '🐻', life: 36, aggr: 1.4, tier: 'hard',
+              deck: deckOf({ x_owlcub: 3, x_owlbear: 3, knight: 2, captain: 2, cry: 2, sword: 2, heal: 1, shield: 2, torch: 1, duelist: 2 }) },
+  wights:   { name: 'Crypt Wights', icon: '👻', life: 35, aggr: 1.1, tier: 'hard',
+              deck: deckOf({ x_wight: 4, x_cryptwraith: 3, x_skel: 2, recall: 2, barrier: 1, bolt: 1, heal: 1, assassin: 2, study: 2, shackle: 2 }) },
+  ghouls:   { name: 'Ghoul Pack', icon: '🧟', life: 36, aggr: 1.3, tier: 'hard',
+              deck: deckOf({ x_ghoul: 5, x_ghoulking: 2, rat: 2, assassin: 2, cry: 2, heal: 1, bolt: 1, study: 2, knight: 2, sword: 1 }) },
+  drakes:   { name: 'Fire Drakes', icon: '🐲', life: 36, aggr: 1.4, tier: 'hard',
+              deck: deckOf({ x_whelp: 3, x_firedrake: 3, pyro: 2, flame: 2, bolt: 2, cry: 1, heal: 1, study: 2, knight: 2, duelist: 2 }) },
+  scaleborn:{ name: 'Scaleborn', icon: '🔱', life: 35, aggr: 1.1, tier: 'hard',
+              deck: deckOf({ x_scaleacolyte: 4, x_scaleknight: 3, barrier: 2, heal: 2, tshield: 2, knight: 2, smite: 1, study: 2, shield: 2 }) },
+  harpies:  { name: 'Peak Harpies', icon: '🦅', life: 34, aggr: 1.5, tier: 'hard',
+              deck: deckOf({ x_harpy: 4, x_harpyqueen: 2, scout: 2, duelist: 2, cloak: 2, cry: 1, study: 2, bolt: 1, heal: 1, assassin: 2, torch: 1 }) },
+  broodmother: { name: 'The Broodmother', icon: '🕷️', life: 46, aggr: 1.4, tier: 'elite',
+              deck: deckOf({ x_spiderling: 3, x_spider: 3, x_weaver: 2, x_broodmother: 2, assassin: 2, shackle: 2, bolt: 2, smite: 1, heal: 1, study: 2 }) },
+  graveknight: { name: 'Grave Knight', icon: '⚰️', life: 48, aggr: 1.3, tier: 'elite',
+              deck: deckOf({ x_wight: 3, x_graveknight: 2, x_cryptwraith: 2, knight: 2, captain: 2, recall: 2, smite: 1, heal: 1, tshield: 2, barrier: 1, study: 2 }) },
+  wyvern:   { name: 'Peak Wyvern', icon: '🐉', life: 44, aggr: 1.6, tier: 'elite',
+              deck: deckOf({ x_harpy: 2, x_wyvern: 2, x_firedrake: 2, duelist: 2, flame: 2, bolt: 2, cry: 2, heal: 1, study: 2, assassin: 2, captain: 1 }) },
+  elderdrake: { name: 'Elder Drake', icon: '🐲', life: 50, aggr: 1.4, tier: 'elite',
+              deck: deckOf({ x_whelp: 3, x_firedrake: 2, x_elderdrake: 2, x_scaleknight: 2, pyro: 2, flame: 1, smite: 1, barrier: 1, heal: 2, study: 3, dragonk: 1 }) },
 };
 
 /* ---------------- Bosses ----------------
@@ -375,10 +451,17 @@ ENEMIES.lichking = { name: 'Mordrath, the Lich King', icon: '🪦', life: 78, ag
 ENEMIES.dragon = { name: 'Azhkar, the Dragon Emperor', icon: '🐉', life: 62, aggr: 1.1, tier: 'boss', boss: 4,
   deck: deckOf({ b4_azhkar: 1, b4_elder: 2, b4_drakeknight: 3, b4_priest: 2, b4_whelp: 3, b4_breath: 3, b4_hoard: 2, b4_scale: 2,
                  barrier: 2, bigheal: 1, phoenix: 1 }) };
+// Each act has its own fight and elite roster so the map feels like a new place.
+var ACT_ENCOUNTERS = [
+  { fight: ['goblins', 'skeletons', 'slimes', 'wolves', 'kobolds'], elite: ['ogre'] },
+  { fight: ['bandits', 'spiders', 'thornkin', 'owlbears'], elite: ['ogre', 'broodmother'] },
+  { fight: ['cult', 'golems', 'wights', 'ghouls'], elite: ['lich', 'graveknight'] },
+  { fight: ['drakes', 'scaleborn', 'harpies', 'golems'], elite: ['wyvern', 'elderdrake'] },
+];
 var ENCOUNTERS = {
-  easy: ['goblins', 'skeletons', 'slimes'],
-  hard: ['cult', 'bandits', 'golems'],
-  elite: ['ogre', 'lich'],
+  easy: ACT_ENCOUNTERS[0].fight,
+  hard: ACT_ENCOUNTERS[2].fight,
+  elite: ['ogre', 'lich', 'broodmother', 'graveknight', 'wyvern', 'elderdrake'],
 };
 var BOSS_ORDER = ['troll', 'witch', 'lichking', 'dragon'];   // one per act
 

@@ -122,6 +122,7 @@ async function continueRun() {
     G.ui.holdUids = null;
     G.ui.acting = null;
   }
+  if (G.map) ensureMapEncounters(G.map);
   render();
   if (G && G.screen === 'combat' && G.g) {
     if (G.g.over) await checkBattleEnd();
@@ -439,7 +440,7 @@ function newRun(lineKey, cmdrKey) {
     p: { life, maxLife: life },
     deck,
     map: genMap(),
-    floor: 0, last: null, path: [],
+    floor: 0, last: null, lastEnemy: null, path: [],
     essence: RUN.START_ESSENCE, trinkets: [], potions: [], nextMemory: 0,
     g: null, ui: null, reward: null, draft: null, campDraft: null, event: null, shop: null, modal: null, toast: null, pv: null, inspect: null,
   };
@@ -567,7 +568,8 @@ function enterNode(f, i) {
   if (type === 'rest') { G.campDraft = null; G.screen = 'rest'; render(); return; }
   if (type === 'event') { G.event = { data: rollEvent(), done: false, result: '' }; G.screen = 'event'; render(); return; }
   if (type === 'shop') { G.shop = rollShop(G.line, G.trinkets); G.screen = 'shop'; render(); return; }
-  const enc = encounterFor(type, f);
+  const enc = encounterFor(type, f, G.map[f][i], G.lastEnemy);
+  G.lastEnemy = enc.key;
   startBattle(enc.key, type, enc.scale * (G.challenge ? 1.15 : 1), f);
 }
 
@@ -2138,9 +2140,19 @@ function render() {
   syncRunSave();
 }
 
+function logText(l) { return typeof l === 'string' ? l : (l && l.msg) || ''; }
+function isAbilityLog(l) {
+  if (l && l.kind === 'ability') return true;
+  const t = logText(l);
+  return /Void Manipulation|Heroic Valor|Echo Retention|Void Affection|Heroic Sacrifice|leftover Echoes|King's Feast|Phylactery|Rootbound suspends|Imperial Decree/.test(t);
+}
 function renderSide() {
   const g = G.g;
-  const lines = g.log.slice(-14).map(l => `<div class="${l.startsWith('---') ? 'turnline' : ''}">${l}</div>`).join('');
+  const lines = g.log.slice(-14).map(l => {
+    const text = logText(l);
+    const cls = text.startsWith('---') ? 'turnline' : isAbilityLog(l) ? 'abilityline' : '';
+    return `<div class="${cls}">${text}</div>`;
+  }).join('');
   const logEl = document.getElementById('log');
   logEl.innerHTML = lines;
   logEl.scrollTop = logEl.scrollHeight;

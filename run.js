@@ -100,6 +100,7 @@ function genMap() {
     for (i = 0; i < rows.length; i++) floors.push(rows[i]);
     floors.push([{ type: 'boss', boss: BOSS_ORDER[act] }]);
   }
+  assignEncounters(floors);
   return floors;
 }
 
@@ -127,14 +128,110 @@ function connected(map, f, i, j) {
   return map[f].length === 1 || map[f + 1].length === 1 || Math.abs(i - j) <= 1;
 }
 
-// Which enemy deck do you face at this node, and how much extra life does it get?
-function encounterFor(type, f) {
+function actFightPool(act, type) {
+  var pools = ACT_ENCOUNTERS[act] || ACT_ENCOUNTERS[0];
+  return type === 'elite' ? pools.elite : pools.fight;
+}
+
+function encounterScale(type, f) {
   var act = actOf(f);
-  if (type === 'boss') return { key: BOSS_ORDER[act], scale: act === 0 ? RUN.ACT1_LIFE_SCALE : 1 };
-  var tier = type === 'elite' ? 'elite' : act === 0 ? 'easy' : act === 1 ? (Math.random() < 0.5 ? 'easy' : 'hard') : 'hard';
+  if (type === 'boss') return act === 0 ? RUN.ACT1_LIFE_SCALE : 1;
   var scale = 1 + RUN.ACT_LIFE_SCALE * act;
   if (act === 0) scale = RUN.ACT1_LIFE_SCALE;
-  return { key: rpick(ENCOUNTERS[tier]), scale: scale };
+  return scale;
+}
+
+function makeBag(pool) {
+  return { pool: pool.slice(), left: shuffle(pool.slice()) };
+}
+
+function drawBag(bag, banned) {
+  banned = banned || [];
+  function pickFromLeft() {
+    var i, key;
+    for (i = 0; i < bag.left.length; i++) {
+      key = bag.left[i];
+      if (banned.indexOf(key) < 0) {
+        bag.left.splice(i, 1);
+        return key;
+      }
+    }
+    return null;
+  }
+  var key = pickFromLeft();
+  if (key) return key;
+  bag.left = shuffle(bag.pool.slice());
+  key = pickFromLeft();
+  if (key) return key;
+  var opts = bag.pool.filter(function (k) { return banned.indexOf(k) < 0; });
+  return rpick(opts.length ? opts : bag.pool);
+}
+
+// Enemies on connected fight nodes from the previous floor. Non-fight nodes are skipped
+// only one floor, so a shop does not pull in the whole act.
+function lastFightKeys(map, f, i) {
+  var keys = [], seen = {}, j, n;
+  function add(key) {
+    if (key && !seen[key]) { seen[key] = 1; keys.push(key); }
+  }
+  if (f === 0) return keys;
+  for (j = 0; j < map[f - 1].length; j++) {
+    if (!connected(map, f - 1, j, i)) continue;
+    n = map[f - 1][j];
+    if (n.enemy) add(n.enemy);
+    else if (n.type === 'boss' && n.boss) add(n.boss);
+  }
+  return keys;
+}
+
+// Stamp each fight and elite with an opponent from that act's pool.
+// Shuffle bags keep the roster mixed. A node never repeats the fight that led into it.
+function assignEncounters(map) {
+  var bags = [], act, f, i, n, banned, floorUsed, key;
+  for (act = 0; act < RUN.ACTS; act++) {
+    bags[act] = { fight: makeBag(actFightPool(act, 'fight')), elite: makeBag(actFightPool(act, 'elite')) };
+  }
+  for (f = 0; f < map.length; f++) {
+    act = actOf(f);
+    floorUsed = [];
+    for (i = 0; i < map[f].length; i++) {
+      n = map[f][i];
+      if (n.type === 'boss') { n.enemy = n.boss; continue; }
+      if (n.type !== 'fight' && n.type !== 'elite') continue;
+      banned = lastFightKeys(map, f, i);
+      key = drawBag(bags[act][n.type === 'elite' ? 'elite' : 'fight'], banned.concat(floorUsed));
+      if (banned.indexOf(key) >= 0) key = drawBag(bags[act][n.type === 'elite' ? 'elite' : 'fight'], banned);
+      n.enemy = key;
+      floorUsed.push(key);
+    }
+  }
+}
+
+function ensureMapEncounters(map) {
+  var f, i, n, missing = false;
+  if (!map) return;
+  for (f = 0; f < map.length && !missing; f++) {
+    for (i = 0; i < map[f].length; i++) {
+      n = map[f][i];
+      if ((n.type === 'fight' || n.type === 'elite') && !n.enemy) missing = true;
+    }
+  }
+  if (missing) assignEncounters(map);
+}
+
+// Which enemy deck do you face at this node, and how much extra life does it get?
+function encounterFor(type, f, node, lastEnemy) {
+  var act = actOf(f);
+  var scale = encounterScale(type, f);
+  if (type === 'boss') return { key: (node && node.boss) || BOSS_ORDER[act], scale: scale };
+  var pool = actFightPool(act, type === 'elite' ? 'elite' : 'fight');
+  var key = node && node.enemy;
+  if (!key || !ENEMIES[key]) key = rpick(pool);
+  if (lastEnemy && key === lastEnemy) {
+    var opts = pool.filter(function (k) { return k !== lastEnemy; });
+    if (opts.length) key = rpick(opts);
+  }
+  return { key: key, scale: scale };
 }
 
 /* ---------------- Generic card pool ----------------

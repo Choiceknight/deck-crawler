@@ -53,7 +53,7 @@ if (mode === 'run') {
     let clears = 0, deckSum = 0, floorSum = 0;
     for (let r = 0; r < N; r++) {
       const map = genMap();
-      let deck = startDeckFor(line).slice(), life = RUN.START_LIFE, maxLife = RUN.START_LIFE, last = null, dead = false, f;
+      let deck = startDeckFor(line).slice(), life = RUN.START_LIFE, maxLife = RUN.START_LIFE, last = null, lastEnemy = null, dead = false, f;
       for (f = 0; f < RUN.FLOORS && !dead; f++) {
         // choose a node: prefer reachable, random
         let opts = map[f].map((n, i) => i).filter(i => map[f].length === 1 || f === 0 || map[f - 1].length === 1 || last === null || Math.abs(i - last) <= 1);
@@ -65,7 +65,8 @@ if (mode === 'run') {
           continue;
         }
         if (node.type === 'event' || node.type === 'shop') continue;
-        const enc = encounterFor(node.type, f);
+        const enc = encounterFor(node.type, f, node, lastEnemy);
+        lastEnemy = enc.key;
         const g = runGame(playerCfg(deck, life, maxLife), enemyCfg(enc.key, enc.scale));
         const act = actOf(f);
         if (node.type === 'boss') bossSeen[act]++;
